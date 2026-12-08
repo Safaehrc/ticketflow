@@ -43,14 +43,11 @@ public class BookingService {
         this.eventPublisher = eventPublisher;
     }
 
-    public Booking create(BookingRequest request) {
-        return create(request, null);
-    }
-
-    public Booking create(BookingRequest request, Long authUserId) {
+    public Booking create(BookingRequest request, Long customerId, String customerSubject) {
         // Idempotence : si une clé est fournie et qu'une réservation existe déjà, on la renvoie
         if (request.idempotencyKey() != null && !request.idempotencyKey().isBlank()) {
-            var existing = repo.findByIdempotencyKey(request.idempotencyKey());
+            var existing = repo.findByIdempotencyKeyAndCustomerSubject(
+                    request.idempotencyKey(), customerSubject);
             if (existing.isPresent()) {
                 return existing.get();
             }
@@ -81,12 +78,11 @@ public class BookingService {
 
         BigDecimal totalPrice = unitPrice.multiply(BigDecimal.valueOf(request.quantity()));
         String bookingReference = "BK-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
-        Long customerId = request.customerId() != null ? request.customerId() : (authUserId != null ? authUserId : 1L);
-
         Instant now = Instant.now();
         Booking booking = new Booking(
                 bookingReference,
                 customerId,
+                customerSubject,
                 event.id(),
                 event.title(),
                 tierId,
@@ -105,28 +101,30 @@ public class BookingService {
         return savedBooking;
     }
 
-    public Booking getById(Long id) {
-        Booking booking = repo.findById(id).orElseThrow(() -> new BookingNotFoundException(id));
+    public Booking getById(Long id, String customerSubject, boolean privileged) {
+        Booking booking = findByIdForAccess(id, customerSubject, privileged);
         checkAndHandleExpiration(booking);
         return booking;
     }
 
-    public Booking getByReference(String reference) {
-        Booking booking = repo.findByBookingReference(reference)
+    public Booking getByReference(String reference, String customerSubject, boolean privileged) {
+        Booking booking = (privileged
+                ? repo.findByBookingReference(reference)
+                : repo.findByBookingReferenceAndCustomerSubject(reference, customerSubject))
                 .orElseThrow(() -> new BookingNotFoundException(reference));
         checkAndHandleExpiration(booking);
         return booking;
     }
 
-    public List<Booking> getByCustomer(Long customerId) {
-        List<Booking> bookings = repo.findByCustomerId(customerId);
+    public List<Booking> getByCustomerSubject(String customerSubject) {
+        List<Booking> bookings = repo.findByCustomerSubject(customerSubject);
         bookings.forEach(this::checkAndHandleExpiration);
         return bookings;
     }
 
     @Transactional
-    public Booking confirm(Long id) {
-        Booking booking = repo.findById(id).orElseThrow(() -> new BookingNotFoundException(id));
+    public Booking confirm(Long id, String customerSubject, boolean privileged) {
+        Booking booking = findByIdForAccess(id, customerSubject, privileged);
         if (booking.getStatus() == BookingStatus.PENDING_PAYMENT && Instant.now().isAfter(booking.getExpiresAt())) {
             booking.expire();
             safeReleaseCapacity(booking);
@@ -140,11 +138,8 @@ public class BookingService {
     }
 
     @Transactional
-    public Booking cancel(Long id, Long customerId) {
-        Booking booking = repo.findById(id).orElseThrow(() -> new BookingNotFoundException(id));
-        if (customerId != null && !booking.getCustomerId().equals(customerId)) {
-            throw new BookingNotFoundException(id);
-        }
+    public Booking cancel(Long id, String customerSubject, boolean privileged) {
+        Booking booking = findByIdForAccess(id, customerSubject, privileged);
         booking.cancel();
         safeReleaseCapacity(booking);
         Booking savedBooking = repo.save(booking);
@@ -184,6 +179,13 @@ public class BookingService {
         } catch (Exception ex) {
             log.warn("Failed to release capacity for booking {}: {}", b.getId(), ex.getMessage());
         }
+    }
+
+    private Booking findByIdForAccess(Long id, String customerSubject, boolean privileged) {
+        return (privileged
+                ? repo.findById(id)
+                : repo.findByIdAndCustomerSubject(id, customerSubject))
+                .orElseThrow(() -> new BookingNotFoundException(id));
     }
 
     private EventResponse fetchEvent(Long eventId) {

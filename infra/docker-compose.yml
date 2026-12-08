@@ -72,6 +72,8 @@ services:
     ports:
       - "8080:8080"
     environment:
+      - CONFIG_SERVER_URL=http://config-server:8888
+      - KEYCLOAK_JWK_SET_URI=http://host.docker.internal:8180/realms/ticketflow-realm/protocol/openid-connect/certs
       - EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE=http://discovery-server:8761/eureka/
     depends_on:
       - discovery-server
@@ -85,6 +87,8 @@ services:
     ports:
       - "8081:8081"
     environment:
+      - CONFIG_SERVER_URL=http://config-server:8888
+      - KEYCLOAK_JWK_SET_URI=http://host.docker.internal:8180/realms/ticketflow-realm/protocol/openid-connect/certs
       - EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE=http://discovery-server:8761/eureka/
     depends_on:
       - discovery-server
@@ -112,8 +116,13 @@ services:
     ports:
       - "8083:8083"
     environment:
+      - CONFIG_SERVER_URL=http://config-server:8888
+      - KEYCLOAK_JWK_SET_URI=http://host.docker.internal:8180/realms/ticketflow-realm/protocol/openid-connect/certs
       - EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE=http://discovery-server:8761/eureka/
       - KAFKA_BOOTSTRAP_SERVERS=kafka:29092
+      - KEYCLOAK_BOOKING_CLIENT_ID=ticketflow-booking-client
+      - KEYCLOAK_BOOKING_CLIENT_SECRET=${KEYCLOAK_BOOKING_CLIENT_SECRET:?Set KEYCLOAK_BOOKING_CLIENT_SECRET in your environment}
+      - KEYCLOAK_TOKEN_URI=http://host.docker.internal:8180/realms/ticketflow-realm/protocol/openid-connect/token
     depends_on:
       discovery-server:
         condition: service_healthy

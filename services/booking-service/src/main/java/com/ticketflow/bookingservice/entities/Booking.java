@@ -19,6 +19,9 @@ public class Booking {
     @Column(nullable = false)
     private Long customerId;
 
+    @Column(length = 255)
+    private String customerSubject;
+
     @Column(nullable = false)
     private Long eventId;
 
@@ -65,8 +68,17 @@ public class Booking {
                    Long ticketTierId, String tierName, BigDecimal unitPrice, BigDecimal totalPrice,
                    int quantity, BookingStatus status, String idempotencyKey,
                    Instant createdAt, Instant expiresAt) {
+        this(bookingReference, customerId, null, eventId, eventTitle, ticketTierId, tierName,
+                unitPrice, totalPrice, quantity, status, idempotencyKey, createdAt, expiresAt);
+    }
+
+    public Booking(String bookingReference, Long customerId, String customerSubject,
+                   Long eventId, String eventTitle, Long ticketTierId, String tierName,
+                   BigDecimal unitPrice, BigDecimal totalPrice, int quantity, BookingStatus status,
+                   String idempotencyKey, Instant createdAt, Instant expiresAt) {
         this.bookingReference = bookingReference;
         this.customerId = customerId;
+        this.customerSubject = customerSubject;
         this.eventId = eventId;
         this.eventTitle = eventTitle;
         this.ticketTierId = ticketTierId;
@@ -83,6 +95,7 @@ public class Booking {
     public Long getId() { return id; }
     public String getBookingReference() { return bookingReference; }
     public Long getCustomerId() { return customerId; }
+    public String getCustomerSubject() { return customerSubject; }
     public Long getEventId() { return eventId; }
     public String getEventTitle() { return eventTitle; }
     public Long getTicketTierId() { return ticketTierId; }

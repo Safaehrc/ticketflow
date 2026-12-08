@@ -3,6 +3,10 @@ package com.ticketflow.notificationservice.controllers;
 import com.ticketflow.notificationservice.entities.NotificationLog;
 import com.ticketflow.notificationservice.repos.NotificationLogRepo;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -30,23 +34,43 @@ public class NotificationController {
 
     /** Liste toutes les notifications enregistrées. */
     @GetMapping
+    @PreAuthorize("hasRole('ADMIN')")
     public List<NotificationLog> findAll() {
         return repo.findAll();
     }
 
+    @GetMapping("/me")
+    @PreAuthorize("hasRole('CLIENT')")
+    public List<NotificationLog> findMine(@AuthenticationPrincipal Jwt jwt) {
+        return repo.findAllByOwnerSubject(jwt.getSubject());
+    }
+
     /** Récupère une notification par son ID interne. */
     @GetMapping("/{id}")
-    public ResponseEntity<NotificationLog> findById(@PathVariable Long id) {
-        return repo.findById(id)
+    @PreAuthorize("hasAnyRole('CLIENT', 'ADMIN')")
+    public ResponseEntity<NotificationLog> findById(
+            @PathVariable Long id, @AuthenticationPrincipal Jwt jwt, Authentication authentication) {
+        return (isAdmin(authentication)
+                ? repo.findById(id)
+                : repo.findByIdAndOwnerSubject(id, jwt.getSubject()))
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
 
     /** Récupère une notification par son eventId (UUID de l'événement de domaine). */
     @GetMapping("/event/{eventId}")
-    public ResponseEntity<NotificationLog> findByEventId(@PathVariable String eventId) {
-        return repo.findByEventId(eventId)
+    @PreAuthorize("hasAnyRole('CLIENT', 'ADMIN')")
+    public ResponseEntity<NotificationLog> findByEventId(
+            @PathVariable String eventId, @AuthenticationPrincipal Jwt jwt, Authentication authentication) {
+        return (isAdmin(authentication)
+                ? repo.findByEventId(eventId)
+                : repo.findByEventIdAndOwnerSubject(eventId, jwt.getSubject()))
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
+    }
+
+    private boolean isAdmin(Authentication authentication) {
+        return authentication.getAuthorities().stream()
+                .anyMatch(authority -> authority.getAuthority().equals("ROLE_ADMIN"));
     }
 }

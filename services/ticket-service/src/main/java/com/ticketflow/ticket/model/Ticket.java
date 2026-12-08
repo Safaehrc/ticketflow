@@ -18,6 +18,8 @@ public class Ticket {
 
     @Column(name = "booking_reference", nullable = false, unique = true)
     private String bookingReference;
+    @Column(name = "owner_subject", length = 255)
+    private String ownerSubject;
     private String ticketCode; // Code unique non prédictible requis par le CdC
     private String status;     // VALID, USED, CANCELLED
     private Instant issuedAt;

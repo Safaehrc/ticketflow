@@ -13,6 +13,7 @@ import java.time.Instant;
 public record BookingEventPayload(
         String bookingReference,
         Long customerId,
+        String customerSubject,
         Long eventId,
         String eventTitle,
         Long ticketTierId,

@@ -2,10 +2,14 @@ package com.ticketflow.bookingservice;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 
 import com.ticketflow.bookingservice.events.BookingEventPublisher;
+import com.ticketflow.bookingservice.clients.CustomerClient;
+import com.ticketflow.bookingservice.clients.CustomerResponse;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import feign.RequestInterceptor;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
@@ -20,6 +24,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -27,6 +32,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @SpringBootTest(properties = {
+        "spring.cloud.openfeign.circuitbreaker.enabled=true",
+        "spring.cloud.openfeign.circuitbreaker.group.enabled=true",
         // 1 s au lieu de 10 s, pour ne pas faire attendre le test
         "ticketflow.resilience.event-service.wait-in-open-state=1s"})
 @AutoConfigureMockMvc
@@ -45,6 +52,12 @@ class ResilienceTest {
     @MockitoBean
     BookingEventPublisher eventPublisher;
 
+    @MockitoBean
+    CustomerClient customerClient;
+
+    @MockitoBean(name = "eventServiceAuthorizationInterceptor")
+    RequestInterceptor eventServiceAuthorizationInterceptor;
+
     @DynamicPropertySource
     static void eventServiceUrl(DynamicPropertyRegistry registry) {
         registry.add("ticketflow.clients.event-service.url",
@@ -55,6 +68,8 @@ class ResilienceTest {
     void healthyEventService() {
         mode = Mode.UP;
         REQUESTS_RECEIVED.set(0);
+        org.mockito.Mockito.when(customerClient.getCurrentCustomer(org.mockito.ArgumentMatchers.anyString()))
+                .thenReturn(new CustomerResponse(1L));
     }
 
     @AfterAll
@@ -77,10 +92,21 @@ class ResilienceTest {
     private static void handle(HttpExchange exchange) throws IOException {
         REQUESTS_RECEIVED.incrementAndGet();
         String id = exchange.getRequestURI().getPath().substring("/api/v1/events/".length());
+        String eventId = id.split("/", 2)[0];
         switch (mode) {
-            case UP -> reply(exchange, 200,
-                    "{\"id\":" + id + ",\"title\":\"Jazz night\",\"startsAt\":\""
-                            + Instant.now().plus(30, ChronoUnit.DAYS) + "\"}");
+            case UP -> {
+                if ("GET".equals(exchange.getRequestMethod())) {
+                    reply(exchange, 200,
+                            "{\"id\":" + eventId + ",\"title\":\"Jazz night\",\"startsAt\":\""
+                                    + Instant.now().plus(30, ChronoUnit.DAYS) + "\"}");
+                } else {
+                    reply(exchange, 200,
+                            "{\"eventId\":" + eventId
+                                    + ",\"eventTitle\":\"Jazz night\",\"ticketTierId\":1"
+                                    + ",\"tierName\":\"STANDARD\",\"unitPrice\":50.00"
+                                    + ",\"quantity\":1,\"remainingCapacity\":99}");
+                }
+            }
             case DOWN -> reply(exchange, 500, "{\"status\":500}");
             case UNKNOWN_EVENT -> reply(exchange, 404, "{\"status\":404}");
         }
@@ -99,9 +125,11 @@ class ResilienceTest {
 
     private int book(long eventId) throws Exception {
         String body = "{\"eventId\":" + eventId + ",\"quantity\":1}";
-        return mockMvc.perform(post("/api/v1/bookings")
+        var response = mockMvc.perform(post("/api/v1/bookings")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CLIENT")))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
-                .andReturn().getResponse().getStatus();
+                .andReturn().getResponse();
+        return response.getStatus();
     }
 
     @Test

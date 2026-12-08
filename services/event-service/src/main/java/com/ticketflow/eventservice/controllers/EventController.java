@@ -2,10 +2,13 @@ package com.ticketflow.eventservice.controllers;
 
 import com.ticketflow.eventservice.dto.*;
 import com.ticketflow.eventservice.service.CapacityService;
+import com.ticketflow.eventservice.service.EventCommandService;
 import com.ticketflow.eventservice.service.EventQueryService;
+import jakarta.validation.Valid;
 import java.time.LocalDate;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -14,10 +17,13 @@ public class EventController {
 
     private final EventQueryService service;
     private final CapacityService capacityService;
+    private final EventCommandService commandService;
 
-    public EventController(EventQueryService service, CapacityService capacityService) {
+    public EventController(EventQueryService service, CapacityService capacityService,
+                           EventCommandService commandService) {
         this.service = service;
         this.capacityService = capacityService;
+        this.commandService = commandService;
     }
 
     @GetMapping
@@ -37,7 +43,14 @@ public class EventController {
         return service.get(id);
     }
 
+    @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<EventDetail> createEvent(@Valid @RequestBody EventRequest request) {
+        return ResponseEntity.status(201).body(commandService.create(request));
+    }
+
     @PostMapping("/{id}/reserve-capacity")
+    @PreAuthorize("hasAnyRole('CLIENT', 'ADMIN', 'SERVICE')")
     public CapacityReservationResponse reserveDefaultCapacity(
             @PathVariable Long id,
             @RequestParam(value = "tierId", required = false) Long tierId,
@@ -46,6 +59,7 @@ public class EventController {
     }
 
     @PostMapping("/{id}/tiers/{tierId}/reserve")
+    @PreAuthorize("hasAnyRole('CLIENT', 'ADMIN', 'SERVICE')")
     public CapacityReservationResponse reserveTierCapacity(
             @PathVariable Long id,
             @PathVariable Long tierId,
@@ -54,6 +68,7 @@ public class EventController {
     }
 
     @PostMapping("/{id}/tiers/{tierId}/release")
+    @PreAuthorize("hasAnyRole('CLIENT', 'ADMIN', 'SERVICE')")
     public ResponseEntity<Void> releaseCapacity(
             @PathVariable Long id,
             @PathVariable Long tierId,
