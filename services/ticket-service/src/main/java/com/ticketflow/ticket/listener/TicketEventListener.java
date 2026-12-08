@@ -32,6 +32,8 @@ public class TicketEventListener {
 
         Ticket ticket = new Ticket();
         ticket.setBookingReference(bookingReference);
+        Object customerSubject = eventData.get("customerSubject");
+        ticket.setOwnerSubject(customerSubject == null ? null : customerSubject.toString());
         ticket.setTicketCode("TKT-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
         ticket.setStatus("VALID");
         ticket.setIssuedAt(Instant.now());

@@ -4,6 +4,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 
 import com.ticketflow.eventservice.entities.Event;
 import com.ticketflow.eventservice.entities.EventStatus;
@@ -12,6 +13,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.http.MediaType;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.test.web.servlet.MockMvc;
 
 @SpringBootTest
@@ -82,6 +86,40 @@ class EventControllerTest {
     }
 
     @Test
+    @Transactional
+    void onlyAdminsCanCreateEvents() throws Exception {
+        Event existing = repo.findAll().get(0);
+        String request = """
+                {
+                  "title": "Nouvel événement",
+                  "summary": "Description courte",
+                  "description": "Description détaillée",
+                  "startsAt": "2030-06-01T18:00:00Z",
+                  "organizer": "Organisateur",
+                  "venueId": %d,
+                  "categoryId": %d,
+                  "ticketTiers": [
+                    {"name": "STANDARD", "price": 25.00, "capacity": 100}
+                  ]
+                }
+                """.formatted(existing.getVenue().getId(), existing.getCategory().getId());
+
+        mockMvc.perform(post("/api/v1/events")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CLIENT")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/v1/events")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.title").value("Nouvel événement"))
+                .andExpect(jsonPath("$.category").exists());
+    }
+
+    @Test
     void reservesAndReleasesCapacity() throws Exception {
         Long id = repo.findAll().stream()
                 .filter(e -> e.getStatus() == EventStatus.PUBLISHED)
@@ -89,6 +127,7 @@ class EventControllerTest {
 
         // 1. Reserve 2 seats
         mockMvc.perform(post("/api/v1/events/{id}/reserve-capacity", id)
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CLIENT")))
                         .param("quantity", "2"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.quantity").value(2))
@@ -96,6 +135,7 @@ class EventControllerTest {
 
         // 2. Reject excessive capacity (409 Conflict)
         mockMvc.perform(post("/api/v1/events/{id}/reserve-capacity", id)
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CLIENT")))
                         .param("quantity", "999999"))
                 .andExpect(status().isConflict());
     }

@@ -8,8 +8,10 @@ import java.util.List;
 import java.util.Optional;
 
 public interface BookingRepo extends JpaRepository<Booking, Long> {
-    List<Booking> findByCustomerId(Long customerId);
+    List<Booking> findByCustomerSubject(String customerSubject);
+    Optional<Booking> findByIdAndCustomerSubject(Long id, String customerSubject);
     Optional<Booking> findByBookingReference(String bookingReference);
-    Optional<Booking> findByIdempotencyKey(String idempotencyKey);
+    Optional<Booking> findByBookingReferenceAndCustomerSubject(String bookingReference, String customerSubject);
+    Optional<Booking> findByIdempotencyKeyAndCustomerSubject(String idempotencyKey, String customerSubject);
     List<Booking> findByStatusAndExpiresAtBefore(BookingStatus status, Instant now);
 }

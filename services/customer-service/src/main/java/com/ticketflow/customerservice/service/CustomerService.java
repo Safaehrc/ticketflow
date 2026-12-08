@@ -4,6 +4,7 @@ import com.ticketflow.customerservice.dto.CustomerRequest;
 import com.ticketflow.customerservice.entities.Customer;
 import com.ticketflow.customerservice.exceptions.CustomerNotFoundException;
 import com.ticketflow.customerservice.exceptions.DuplicateEmailException;
+import com.ticketflow.customerservice.exceptions.InvalidIdentityException;
 import com.ticketflow.customerservice.repos.CustomerRepo;
 import java.util.List;
 import org.springframework.stereotype.Service;
@@ -20,12 +21,50 @@ public class CustomerService {
     }
 
     public Customer create(CustomerRequest request) {
+        return create(request, null);
+    }
+
+    public Customer create(CustomerRequest request, String keycloakSubject) {
         String email = normalize(request.email());
         if (repo.existsByEmail(email)) {
             throw new DuplicateEmailException(email);
         }
+        if (keycloakSubject != null && repo.existsByKeycloakSubject(keycloakSubject)) {
+            throw new InvalidIdentityException("A customer profile is already linked to this Keycloak account");
+        }
         return repo.save(new Customer(
-                request.firstName(), request.lastName(), email, request.phone()));
+                request.firstName(), request.lastName(), email, request.phone(), keycloakSubject));
+    }
+
+    @Transactional
+    public Customer getOrCreateForSubject(
+            String subject, String email, String firstName, String lastName) {
+        if (subject == null || subject.isBlank()) {
+            throw new InvalidIdentityException("The access token has no subject");
+        }
+        return repo.findByKeycloakSubject(subject).orElseGet(() -> {
+            if (email == null || email.isBlank()) {
+                throw new InvalidIdentityException("The access token must contain an email claim");
+            }
+            String normalizedEmail = normalize(email);
+            int atIndex = normalizedEmail.indexOf('@');
+            if (atIndex <= 0 || atIndex == normalizedEmail.length() - 1) {
+                throw new InvalidIdentityException("The access token email claim is invalid");
+            }
+            if (repo.existsByEmail(normalizedEmail)) {
+                throw new InvalidIdentityException(
+                        "A customer with this email already exists; an administrator must link the Keycloak account");
+            }
+            String profileFirstName = firstName == null || firstName.isBlank()
+                    ? normalizedEmail.substring(0, atIndex)
+                    : firstName.trim();
+            return repo.save(new Customer(
+                    profileFirstName,
+                    lastName == null ? "" : lastName.trim(),
+                    normalizedEmail,
+                    null,
+                    subject));
+        });
     }
 
     @Transactional(readOnly = true)
@@ -50,6 +89,17 @@ public class CustomerService {
 
     public void delete(Long id) {
         repo.delete(get(id));
+    }
+
+    public Customer updateForSubject(String subject, CustomerRequest request) {
+        Customer customer = repo.findByKeycloakSubject(subject)
+                .orElseThrow(() -> new CustomerNotFoundException(subject));
+        String email = normalize(request.email());
+        if (!customer.getEmail().equals(email) && repo.existsByEmail(email)) {
+            throw new DuplicateEmailException(email);
+        }
+        customer.update(request.firstName(), request.lastName(), email, request.phone());
+        return customer;
     }
 
     private String normalize(String email) {

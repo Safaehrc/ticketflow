@@ -3,8 +3,10 @@ package com.ticketflow.bookingservice.controllers;
 import com.ticketflow.bookingservice.dto.BookingResponse;
 import com.ticketflow.bookingservice.service.BookingService;
 import java.util.List;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -19,8 +21,8 @@ public class UserBookingsController {
     }
 
     @GetMapping
-    public List<BookingResponse> listMyBookings(
-            @RequestHeader(value = "X-User-Id", defaultValue = "1") Long customerId) {
-        return service.getByCustomer(customerId).stream().map(BookingResponse::from).toList();
+    @PreAuthorize("hasRole('CLIENT')")
+    public List<BookingResponse> listMyBookings(@AuthenticationPrincipal Jwt jwt) {
+        return service.getByCustomerSubject(jwt.getSubject()).stream().map(BookingResponse::from).toList();
     }
 }

@@ -74,7 +74,11 @@ spring:
                       firstBackoff: 100ms
                       maxBackoff: 500ms
                       factor: 2
-
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: http://host.docker.internal:8180/realms/ticketflow-realm/protocol/openid-connect/certs
 management:
   endpoints:
     web:
@@ -86,4 +90,3 @@ eureka:
   client:
     service-url:
       defaultZone: http://localhost:8761/eureka/
-

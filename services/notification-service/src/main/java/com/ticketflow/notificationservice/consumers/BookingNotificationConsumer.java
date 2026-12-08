@@ -92,6 +92,7 @@ public class BookingNotificationConsumer {
                 eventId,
                 aggregateId != null ? aggregateId : "UNKNOWN",
                 recipient,
+                payload == null ? null : payload.customerSubject(),
                 NotificationChannel.EMAIL,
                 subject,
                 content,

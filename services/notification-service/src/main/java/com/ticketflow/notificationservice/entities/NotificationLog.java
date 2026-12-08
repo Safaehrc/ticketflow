@@ -39,6 +39,9 @@ public class NotificationLog {
     @Column(nullable = false, length = 128)
     private String recipient;
 
+    @Column(name = "owner_subject", length = 255)
+    private String ownerSubject;
+
     /** Canal utilisé pour envoyer la notification. */
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
@@ -66,9 +69,16 @@ public class NotificationLog {
     public NotificationLog(String eventId, String aggregateId, String recipient,
                            NotificationChannel channel, String subject, String content,
                            NotificationStatus status) {
+        this(eventId, aggregateId, recipient, null, channel, subject, content, status);
+    }
+
+    public NotificationLog(String eventId, String aggregateId, String recipient, String ownerSubject,
+                           NotificationChannel channel, String subject, String content,
+                           NotificationStatus status) {
         this.eventId = eventId;
         this.aggregateId = aggregateId;
         this.recipient = recipient;
+        this.ownerSubject = ownerSubject;
         this.channel = channel;
         this.subject = subject;
         this.content = content;
@@ -82,6 +92,7 @@ public class NotificationLog {
     public String getEventId()              { return eventId; }
     public String getAggregateId()          { return aggregateId; }
     public String getRecipient()            { return recipient; }
+    public String getOwnerSubject()           { return ownerSubject; }
     public NotificationChannel getChannel() { return channel; }
     public String getSubject()              { return subject; }
     public String getContent()              { return content; }

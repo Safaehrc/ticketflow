@@ -12,6 +12,7 @@ import java.time.Instant;
 public class PaymentSucceededEvent {
     private String paymentId;
     private String bookingReference;
+    private String customerSubject;
     private BigDecimal amount;
     private Instant timestamp;
 }
