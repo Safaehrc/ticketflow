@@ -19,6 +19,7 @@ import com.ticketflow.bookingservice.clients.CustomerClient;
 import com.ticketflow.bookingservice.clients.CustomerResponse;
 import com.ticketflow.bookingservice.entities.Booking;
 import com.ticketflow.bookingservice.events.BookingEventPublisher;
+import com.ticketflow.bookingservice.exceptions.CustomerServiceUnavailableException;
 import feign.FeignException;
 import feign.Request;
 import java.nio.charset.StandardCharsets;
@@ -102,6 +103,19 @@ class BookingControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body(1, 1)))
                 .andExpect(status().isServiceUnavailable());
+    }
+
+    @Test
+    void returns503WhenCustomerServiceIsDown() throws Exception {
+        when(customerClient.getCurrentCustomer(anyString()))
+                .thenThrow(new CustomerServiceUnavailableException(new IllegalStateException("connection refused")));
+
+        mockMvc.perform(post("/api/v1/bookings")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CLIENT")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body(1, 1)))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.detail").value("Customer service is currently unavailable"));
     }
 
     @Test
