@@ -1,4 +1,35 @@
 services:
+  # --- BASES DE DONNEES ---
+  booking-db:
+    image: postgres:17-alpine
+    container_name: booking-db
+    environment:
+      POSTGRES_DB: bookingdb
+      POSTGRES_USER: ${BOOKING_DB_USER:-ticketflow}
+      POSTGRES_PASSWORD: ${BOOKING_DB_PASSWORD:-ticketflow_dev}
+    volumes:
+      - booking-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  event-db:
+    image: postgres:17-alpine
+    container_name: event-db
+    environment:
+      POSTGRES_DB: eventdb
+      POSTGRES_USER: ${EVENT_DB_USER:-ticketflow}
+      POSTGRES_PASSWORD: ${EVENT_DB_PASSWORD:-ticketflow_dev}
+    volumes:
+      - event-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   # --- INFRASTRUCTURE KAFKA ---
   zookeeper:
     image: confluentinc/cp-zookeeper:7.3.0
@@ -102,11 +133,20 @@ services:
       - "8082:8082"
     environment:
       - EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE=http://discovery-server:8761/eureka/
+      - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:29092
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://event-db:5432/eventdb
+      - SPRING_DATASOURCE_USERNAME=${EVENT_DB_USER:-ticketflow}
+      - SPRING_DATASOURCE_PASSWORD=${EVENT_DB_PASSWORD:-ticketflow_dev}
     depends_on:
       discovery-server:
         condition: service_healthy
       kafka:
         condition: service_healthy
+      event-db:
+        condition: service_healthy
+    networks:
+      - default
+      - mcp-private
 
   booking-service:
     build:
@@ -120,6 +160,9 @@ services:
       - KEYCLOAK_JWK_SET_URI=http://host.docker.internal:8180/realms/ticketflow-realm/protocol/openid-connect/certs
       - EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE=http://discovery-server:8761/eureka/
       - KAFKA_BOOTSTRAP_SERVERS=kafka:29092
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://booking-db:5432/bookingdb
+      - SPRING_DATASOURCE_USERNAME=${BOOKING_DB_USER:-ticketflow}
+      - SPRING_DATASOURCE_PASSWORD=${BOOKING_DB_PASSWORD:-ticketflow_dev}
       - KEYCLOAK_BOOKING_CLIENT_ID=ticketflow-booking-client
       - KEYCLOAK_BOOKING_CLIENT_SECRET=${KEYCLOAK_BOOKING_CLIENT_SECRET:?Set KEYCLOAK_BOOKING_CLIENT_SECRET in your environment}
       - KEYCLOAK_TOKEN_URI=http://host.docker.internal:8180/realms/ticketflow-realm/protocol/openid-connect/token
@@ -128,6 +171,26 @@ services:
         condition: service_healthy
       kafka:
         condition: service_healthy
+      booking-db:
+        condition: service_healthy
+    networks:
+      - default
+      - mcp-private
+  mcp-tool-server:
+    build:
+      context: ..
+      dockerfile: services/mcp-tool-server/Dockerfile
+    container_name: mcp-tool-server
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+      - KEYCLOAK_JWK_SET_URI=http://keycloak:8080/realms/ticketflow-realm/protocol/openid-connect/certs
+      - EVENT_SERVICE_URL=http://event-service:8082
+      - BOOKING_SERVICE_URL=http://booking-service:8083
+    depends_on:
+      - event-service
+      - booking-service
+    networks:
+      - mcp-private
 
   notification-service:
     build:
@@ -180,3 +243,9 @@ services:
 networks:
   default:
     name: ticketflow-net
+  mcp-private:
+    internal: true
+
+volumes:
+  booking-db-data:
+  event-db-data:
