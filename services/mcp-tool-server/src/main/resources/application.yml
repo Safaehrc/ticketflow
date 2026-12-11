@@ -1,0 +1,27 @@
+server:
+  port: 8090
+
+spring:
+  application:
+    name: mcp-tool-server
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/ticketflow-realm/protocol/openid-connect/certs}
+  ai:
+    mcp:
+      server:
+        protocol: STREAMABLE
+        name: ticketflow-mcp-tool-server
+        version: 0.0.1
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+ticketflow:
+  services:
+    event-service-url: ${EVENT_SERVICE_URL:http://localhost:8082}
+    booking-service-url: ${BOOKING_SERVICE_URL:http://localhost:8083}
