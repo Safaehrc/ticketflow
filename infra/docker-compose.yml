@@ -186,9 +186,38 @@ services:
       - KEYCLOAK_JWK_SET_URI=http://keycloak:8080/realms/ticketflow-realm/protocol/openid-connect/certs
       - EVENT_SERVICE_URL=http://event-service:8082
       - BOOKING_SERVICE_URL=http://booking-service:8083
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -ec
+        - |
+          exec 3<>/dev/tcp/127.0.0.1/8090
+          printf 'GET /actuator/health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3
+          IFS= read -r status <&3
+          [[ "$$status" == *"200"* ]]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+      start_period: 45s
     depends_on:
       - event-service
       - booking-service
+    networks:
+      - mcp-private
+
+  ai-assistant-service:
+    build:
+      context: ..
+      dockerfile: services/ai-assistant-service/Dockerfile
+    container_name: ai-assistant-service
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+      - MCP_BEARER_TOKEN=${MCP_BEARER_TOKEN:?Set MCP_BEARER_TOKEN to a valid Keycloak JWT}
+      - MCP_SERVER_URL=http://mcp-tool-server:8090
+    depends_on:
+      mcp-tool-server:
+        condition: service_healthy
     networks:
       - mcp-private
 

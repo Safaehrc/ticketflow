@@ -32,6 +32,7 @@
         <module>services/booking-service</module>
         <module>services/config-server</module>
         <module>services/mcp-tool-server</module>
+        <module>services/ai-assistant-service</module>
     </modules>
 
     <dependencyManagement>

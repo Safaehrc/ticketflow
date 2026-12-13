@@ -13,6 +13,7 @@ docker network connect infra_mcp-private keycloak
 
 The unauthenticated health check is available at `/actuator/health`; the MCP
 protocol itself is served at `/mcp` and requires a valid bearer token.
+Compose probes the health endpoint before starting `ai-assistant-service`.
 
 The server requires a Keycloak bearer token for MCP requests. Booking tools
 forward that exact token to `booking-service`; the server does not accept a
