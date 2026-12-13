@@ -1,0 +1,20 @@
+server:
+  port: 8091
+
+spring:
+  application:
+    name: ai-assistant-service
+  ai:
+    mcp:
+      client:
+        streamable-http:
+          connections:
+            ticketflow:
+              url: ${MCP_SERVER_URL:http://localhost:8090}
+              endpoint: /mcp
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
