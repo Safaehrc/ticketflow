@@ -211,14 +211,17 @@ services:
       context: ..
       dockerfile: services/ai-assistant-service/Dockerfile
     container_name: ai-assistant-service
+    ports:
+      - "8091:8091"
     environment:
       - SPRING_PROFILES_ACTIVE=docker
-      - MCP_BEARER_TOKEN=${MCP_BEARER_TOKEN:?Set MCP_BEARER_TOKEN to a valid Keycloak JWT}
       - MCP_SERVER_URL=http://mcp-tool-server:8090
+      - KEYCLOAK_JWK_SET_URI=http://keycloak:8080/realms/ticketflow-realm/protocol/openid-connect/certs
     depends_on:
       mcp-tool-server:
         condition: service_healthy
     networks:
+      - default
       - mcp-private
 
   notification-service:

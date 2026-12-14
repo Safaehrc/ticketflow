@@ -1,24 +1,30 @@
 # AI Assistant Service
 
-This service runs a Spring AI MCP client for the TicketFlow MCP tool server.
-In Docker Compose, it connects to `http://mcp-tool-server:8090/mcp` on the
-internal `mcp-private` network. It does not expose a host port.
-Spring AI combines the configured base URL `http://mcp-tool-server:8090` with
-the `/mcp` endpoint. Compose waits for the MCP server's actuator health check
-before starting this client; the check allows 45 seconds for initial startup.
+This service exposes an authenticated REST API that calls the TicketFlow MCP
+tool server. In Docker Compose, it connects to
+`http://mcp-tool-server:8090/mcp` on the internal `mcp-private` network and
+publishes port `8091` to the host. Compose waits for the MCP server's actuator
+health check before starting this service.
 
-The MCP client sends `Authorization: Bearer <token>` on its MCP requests.
-Set `MCP_BEARER_TOKEN` to a valid Keycloak access token before starting
-Compose, for example in the ignored root `.env` file. The token must be issued
-for the TicketFlow realm and remain valid while the client is in use. After
-renewing an expired token, restart this service so it loads the new value. Do
-not commit the token.
+Each API request must include a valid TicketFlow Keycloak bearer token. The
+service validates the token and forwards that same token to the MCP server so
+booking tools operate on the authenticated caller's own bookings.
 
-Start the client and MCP server with:
+Available endpoints:
+
+- `GET /api/v1/assistant/events?text=&category=&city=&limit=`: search public
+  events. The optional limit must be from 1 to 50.
+- `GET /api/v1/assistant/events/{eventId}`: get a published event.
+- `GET /api/v1/assistant/bookings/me`: list the caller's bookings.
+- `GET /api/v1/assistant/bookings/{bookingId}/status`: get the caller's
+  booking status.
+
+Start the service and MCP server with:
 
 ```powershell
 docker compose -f infra\docker-compose.yml up --build ai-assistant-service
 ```
 
-The service is a connection-only MCP client. An LLM provider and a user-facing
-assistant API are intentionally not configured yet.
+The responses contain the MCP tool's structured result when available. An LLM
+provider is not configured; these endpoints expose the tools directly rather
+than generating AI responses.
