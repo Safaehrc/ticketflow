@@ -17,6 +17,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
@@ -24,7 +25,14 @@ import org.springframework.test.context.DynamicPropertySource;
  * Starts the gateway on a random port and a tiny stub HTTP server standing in for
  * customer-service, so the routing can be tested without running the real service.
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {
+                "spring.cloud.config.enabled=false",
+                "spring.config.import=",
+                "eureka.client.enabled=false"
+        })
+@Import(GatewayTestSecurityConfiguration.class)
 class GatewayRoutingTest {
 
     private static final AtomicReference<String> lastBackendPath = new AtomicReference<>();
@@ -66,6 +74,7 @@ class GatewayRoutingTest {
 
     private HttpResponse<String> get(String path) throws Exception {
         HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
+                .header("Authorization", "Bearer gateway-test-token")
                 .GET()
                 .build();
         return client.send(request, HttpResponse.BodyHandlers.ofString());

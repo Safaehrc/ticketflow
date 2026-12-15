@@ -30,6 +30,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.context.annotation.Import;
 
 @SpringBootTest(properties = {
         "spring.cloud.openfeign.circuitbreaker.enabled=true",
@@ -38,6 +39,7 @@ import org.springframework.test.web.servlet.MockMvc;
         "ticketflow.resilience.event-service.wait-in-open-state=1s"})
 @AutoConfigureMockMvc
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
+@Import(BookingTestSecurityConfiguration.class)
 class ResilienceTest {
 
     private enum Mode { UP, DOWN, UNKNOWN_EVENT }
