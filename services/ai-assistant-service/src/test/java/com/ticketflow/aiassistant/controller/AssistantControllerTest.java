@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 
 import com.ticketflow.aiassistant.client.McpToolClient;
 import com.ticketflow.aiassistant.client.McpToolCallException;
+import com.ticketflow.aiassistant.service.AssistantChatService;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,16 +29,38 @@ class AssistantControllerTest {
     @Mock
     private McpToolClient mcpToolClient;
 
+    @Mock
+    private AssistantChatService assistantChatService;
+
     private AssistantController controller;
     private Jwt caller;
 
     @BeforeEach
     void setUp() {
-        controller = new AssistantController(mcpToolClient);
+        controller = new AssistantController(mcpToolClient, assistantChatService);
         caller = Jwt.withTokenValue(TOKEN)
                 .header("alg", "none")
                 .claim("sub", "caller-subject")
                 .build();
+    }
+
+    @Test
+    void chatPassesUserMessageAndCallerTokenToChatService() {
+        when(assistantChatService.chat("Quels événements à Paris ?", TOKEN))
+                .thenReturn("Voici les événements à Paris.");
+
+        ChatResponse response = controller.chat(
+                new ChatRequest("Quels événements à Paris ?"), caller);
+
+        verify(assistantChatService).chat("Quels événements à Paris ?", TOKEN);
+        assertEquals("Voici les événements à Paris.", response.answer());
+    }
+
+    @Test
+    void rejectsBlankChatMessage() {
+        assertThrows(ResponseStatusException.class,
+                () -> controller.chat(new ChatRequest("  "), caller));
+        verifyNoInteractions(assistantChatService);
     }
 
     @Test

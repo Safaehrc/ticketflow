@@ -1,15 +1,10 @@
 # MCP Tool Server
 
 The MCP Streamable HTTP endpoint listens on port `8090` at `/mcp`. In Docker
-Compose it is attached only to the internal `mcp-private` network and has no
-host-published port. `event-service` and `booking-service` join that network so
-the MCP server can call their APIs. The separately managed `keycloak` container
-must also be attached to this network so the server can retrieve JWT signing
-keys without leaving the private network:
-
-```powershell
-docker network connect infra_mcp-private keycloak
-```
+Compose it is attached to both `mcp-private` and `ticketflow-net`, but has no
+host-published port. `event-service` and `booking-service` join `mcp-private`
+so the MCP server can call their APIs; `ticketflow-net` provides access to
+Keycloak running on the Windows host.
 
 The unauthenticated health check is available at `/actuator/health`; the MCP
 protocol itself is served at `/mcp` and requires a valid bearer token.
@@ -30,10 +25,13 @@ Available tools:
 - `get_booking_status`: a booking owned by the authenticated subject.
 
 For local development, set `KEYCLOAK_JWK_SET_URI` and the backend URLs as
-needed, then run the module with Maven. Compose also requires
+needed, then run the module with Maven. In Compose, `KEYCLOAK_JWK_SET_URI`
+points to the Windows host through `172.20.0.1:8180`; update that address if
+the WSL host gateway changes. Compose also requires
 `KEYCLOAK_BOOKING_CLIENT_SECRET` for `booking-service`; set it in the shell or
 the ignored root `.env` file. The Compose profile resolves Keycloak at
-`http://keycloak:8080`; the token issuer may still be `http://localhost:8180`.
+`http://host.docker.internal:8180` for other services; the token issuer may
+still be `http://localhost:8180`.
 To run it in Compose:
 
 ```powershell
