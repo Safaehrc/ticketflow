@@ -183,7 +183,9 @@ services:
     container_name: mcp-tool-server
     environment:
       - SPRING_PROFILES_ACTIVE=docker
-      - KEYCLOAK_JWK_SET_URI=http://keycloak:8080/realms/ticketflow-realm/protocol/openid-connect/certs
+      - KEYCLOAK_JWK_SET_URI=http://172.20.0.1:8180/realms/ticketflow-realm/protocol/openid-connect/certs
+      - LOGGING_LEVEL_COM_TICKETFLOW=DEBUG
+      - LOGGING_LEVEL_IO_MODELCONTEXTPROTOCOL=DEBUG
       - EVENT_SERVICE_URL=http://event-service:8082
       - BOOKING_SERVICE_URL=http://booking-service:8083
     healthcheck:
@@ -204,6 +206,7 @@ services:
       - event-service
       - booking-service
     networks:
+      - default
       - mcp-private
 
   ai-assistant-service:
@@ -216,7 +219,9 @@ services:
     environment:
       - SPRING_PROFILES_ACTIVE=docker
       - MCP_SERVER_URL=http://mcp-tool-server:8090
-      - KEYCLOAK_JWK_SET_URI=http://keycloak:8080/realms/ticketflow-realm/protocol/openid-connect/certs
+      - KEYCLOAK_JWK_SET_URI=http://host.docker.internal:8180/realms/ticketflow-realm/protocol/openid-connect/certs
+      - OLLAMA_BASE_URL=http://host.docker.internal:11434
+      - OLLAMA_MODEL=llama3.2:latest
     depends_on:
       mcp-tool-server:
         condition: service_healthy

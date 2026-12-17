@@ -12,6 +12,8 @@ booking tools operate on the authenticated caller's own bookings.
 
 Available endpoints:
 
+- `POST /api/v1/assistant/chat` with `{"message":"..."}`: answer natural-language
+  questions using the local Ollama model and the available MCP tools.
 - `GET /api/v1/assistant/events?text=&category=&city=&limit=`: search public
   events. The optional limit must be from 1 to 50.
 - `GET /api/v1/assistant/events/{eventId}`: get a published event.
@@ -25,6 +27,8 @@ Start the service and MCP server with:
 docker compose -f infra\docker-compose.yml up --build ai-assistant-service
 ```
 
-The responses contain the MCP tool's structured result when available. An LLM
-provider is not configured; these endpoints expose the tools directly rather
-than generating AI responses.
+The direct GET endpoints return the MCP tool's structured result when available.
+The chat endpoint uses `llama3.2:latest` by default; this model must be present in
+Ollama and support tool calling. In Docker Compose, Ollama must be running on the
+Windows host and reachable at `http://host.docker.internal:11434`. Override the
+URL and model with `OLLAMA_BASE_URL` and `OLLAMA_MODEL`.

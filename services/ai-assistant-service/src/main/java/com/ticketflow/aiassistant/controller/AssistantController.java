@@ -2,6 +2,7 @@ package com.ticketflow.aiassistant.controller;
 
 import com.ticketflow.aiassistant.client.McpToolClient;
 import com.ticketflow.aiassistant.client.McpToolCallException;
+import com.ticketflow.aiassistant.service.AssistantChatService;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -10,6 +11,8 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -23,9 +26,22 @@ public class AssistantController {
     private static final int MAX_FILTER_LENGTH = 100;
 
     private final McpToolClient mcpToolClient;
+    private final AssistantChatService assistantChatService;
 
-    public AssistantController(McpToolClient mcpToolClient) {
+    public AssistantController(McpToolClient mcpToolClient, AssistantChatService assistantChatService) {
         this.mcpToolClient = mcpToolClient;
+        this.assistantChatService = assistantChatService;
+    }
+
+    @PostMapping("/chat")
+    public ChatResponse chat(
+            @RequestBody ChatRequest request,
+            @AuthenticationPrincipal Jwt caller) {
+        if (request == null || request.message() == null || request.message().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "message must not be blank");
+        }
+        String answer = assistantChatService.chat(request.message(), caller.getTokenValue());
+        return new ChatResponse(answer);
     }
 
     @GetMapping("/events")
