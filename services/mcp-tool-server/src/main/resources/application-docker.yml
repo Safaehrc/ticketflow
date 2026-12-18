@@ -1,0 +1,4 @@
+ticketflow:
+  services:
+    event-service-url: ${EVENT_SERVICE_URL:http://event-service:8082}
+    booking-service-url: ${BOOKING_SERVICE_URL:http://booking-service:8083}

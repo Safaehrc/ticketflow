@@ -25,6 +25,9 @@ public class Customer {
     @Column(nullable = false, unique = true)
     private String email;
 
+    @Column(unique = true, length = 255)
+    private String keycloakSubject;
+
     private String phone;
 
     @Column(nullable = false, updatable = false)
@@ -35,10 +38,15 @@ public class Customer {
     }
 
     public Customer(String firstName, String lastName, String email, String phone) {
+        this(firstName, lastName, email, phone, null);
+    }
+
+    public Customer(String firstName, String lastName, String email, String phone, String keycloakSubject) {
         this.firstName = firstName;
         this.lastName = lastName;
         this.email = email;
         this.phone = phone;
+        this.keycloakSubject = keycloakSubject;
     }
 
     public void update(String firstName, String lastName, String email, String phone) {
@@ -52,6 +60,7 @@ public class Customer {
     public String getFirstName() { return firstName; }
     public String getLastName() { return lastName; }
     public String getEmail() { return email; }
+    public String getKeycloakSubject() { return keycloakSubject; }
     public String getPhone() { return phone; }
     public Instant getCreatedAt() { return createdAt; }
 }
