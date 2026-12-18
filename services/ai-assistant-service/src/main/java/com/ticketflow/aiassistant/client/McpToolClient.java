@@ -22,28 +22,34 @@ public class McpToolClient {
     }
 
     public Object callTool(String bearerToken, String toolName, Map<String, Object> arguments) {
-        var transport = HttpClientStreamableHttpTransport.builder(endpoint)
-                .httpRequestCustomizer((request, method, uri, body, context) ->
-                        request.header("Authorization", "Bearer " + bearerToken))
-                .build();
-
-        try (McpSyncClient client = McpClient.sync(transport)
-                .requestTimeout(Duration.ofSeconds(30))
-                .build()) {
-            client.initialize();
-            CallToolResult result = client.callTool(CallToolRequest.builder(toolName)
-                    .arguments(arguments)
-                    .build());
-            if (Boolean.TRUE.equals(result.isError())) {
-                String errorMessage = result.content().stream()
-                        .filter(TextContent.class::isInstance)
-                        .map(TextContent.class::cast)
-                        .map(TextContent::text)
-                        .collect(Collectors.joining("; "));
-                throw new McpToolCallException(toolName,
-                        errorMessage.isBlank() ? "MCP tool returned an error" : errorMessage);
+        try {
+            var transport = HttpClientStreamableHttpTransport.builder(endpoint)
+                    .httpRequestCustomizer((request, method, uri, body, context) ->
+                            request.header("Authorization", "Bearer " + bearerToken))
+                    .build();
+            try (McpSyncClient client = McpClient.sync(transport)
+                    .requestTimeout(Duration.ofSeconds(30))
+                    .build()) {
+                client.initialize();
+                CallToolResult result = client.callTool(CallToolRequest.builder(toolName)
+                        .arguments(arguments)
+                        .build());
+                if (Boolean.TRUE.equals(result.isError())) {
+                    String errorMessage = result.content().stream()
+                            .filter(TextContent.class::isInstance)
+                            .map(TextContent.class::cast)
+                            .map(TextContent::text)
+                            .collect(Collectors.joining("; "));
+                    throw new McpToolCallException(toolName,
+                            errorMessage.isBlank() ? "MCP tool returned an error" : errorMessage);
+                }
+                return result.structuredContent() != null
+                        ? result.structuredContent() : result.content();
             }
-            return result.structuredContent() != null ? result.structuredContent() : result.content();
+        } catch (McpToolCallException exception) {
+            throw exception;
+        } catch (RuntimeException exception) {
+            throw new McpToolUnavailableException(toolName, exception);
         }
     }
 }

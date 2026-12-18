@@ -29,11 +29,18 @@ public class AssistantChatService {
 
     public String chat(String message, String bearerToken) {
         AssistantMcpTools tools = new AssistantMcpTools(mcpToolClient, bearerToken);
-        return chatClient.prompt()
-                .system(SYSTEM_PROMPT)
-                .user(message)
-                .tools(tools)
-                .call()
-                .content();
+        try {
+            String answer = chatClient.prompt()
+                    .system(SYSTEM_PROMPT)
+                    .user(message)
+                    .tools(tools)
+                    .call()
+                    .content();
+            tools.throwIfMcpCallFailed();
+            return answer;
+        } catch (RuntimeException exception) {
+            tools.throwIfMcpCallFailed();
+            throw exception;
+        }
     }
 }
