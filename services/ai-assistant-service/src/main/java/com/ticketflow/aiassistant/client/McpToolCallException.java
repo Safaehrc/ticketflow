@@ -5,7 +5,11 @@ public class McpToolCallException extends RuntimeException {
     private final String toolName;
 
     public McpToolCallException(String toolName, String message) {
-        super(message);
+        this(toolName, message, null);
+    }
+
+    public McpToolCallException(String toolName, String message, Throwable cause) {
+        super(message, cause);
         this.toolName = toolName;
     }
 

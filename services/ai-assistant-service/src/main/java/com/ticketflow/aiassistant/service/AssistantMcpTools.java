@@ -1,8 +1,10 @@
 package com.ticketflow.aiassistant.service;
 
+import com.ticketflow.aiassistant.client.McpToolCallException;
 import com.ticketflow.aiassistant.client.McpToolClient;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 
@@ -13,6 +15,7 @@ public class AssistantMcpTools {
 
     private final McpToolClient mcpToolClient;
     private final String bearerToken;
+    private final AtomicReference<RuntimeException> mcpFailure = new AtomicReference<>();
 
     public AssistantMcpTools(McpToolClient mcpToolClient, String bearerToken) {
         this.mcpToolClient = mcpToolClient;
@@ -64,7 +67,19 @@ public class AssistantMcpTools {
     }
 
     private Object callTool(String toolName, Map<String, Object> arguments) {
-        return mcpToolClient.callTool(bearerToken, toolName, arguments);
+        try {
+            return mcpToolClient.callTool(bearerToken, toolName, arguments);
+        } catch (McpToolCallException exception) {
+            mcpFailure.compareAndSet(null, exception);
+            throw exception;
+        }
+    }
+
+    public void throwIfMcpCallFailed() {
+        RuntimeException failure = mcpFailure.get();
+        if (failure != null) {
+            throw failure;
+        }
     }
 
     private static void putIfPresent(Map<String, Object> arguments, String name, Object value) {

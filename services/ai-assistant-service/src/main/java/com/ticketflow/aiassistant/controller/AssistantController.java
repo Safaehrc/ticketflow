@@ -2,6 +2,7 @@ package com.ticketflow.aiassistant.controller;
 
 import com.ticketflow.aiassistant.client.McpToolClient;
 import com.ticketflow.aiassistant.client.McpToolCallException;
+import com.ticketflow.aiassistant.client.McpToolUnavailableException;
 import com.ticketflow.aiassistant.service.AssistantChatService;
 import java.util.LinkedHashMap;
 import java.util.Locale;
@@ -40,8 +41,12 @@ public class AssistantController {
         if (request == null || request.message() == null || request.message().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "message must not be blank");
         }
-        String answer = assistantChatService.chat(request.message(), caller.getTokenValue());
-        return new ChatResponse(answer);
+        try {
+            String answer = assistantChatService.chat(request.message(), caller.getTokenValue());
+            return new ChatResponse(answer);
+        } catch (McpToolCallException exception) {
+            throw responseStatusForToolError(exception);
+        }
     }
 
     @GetMapping("/events")
@@ -91,17 +96,28 @@ public class AssistantController {
         try {
             return mcpToolClient.callTool(caller.getTokenValue(), toolName, arguments);
         } catch (McpToolCallException exception) {
-            HttpStatus status = statusForToolError(exception);
-            String message = switch (status) {
-                case FORBIDDEN -> "You are not allowed to access this resource";
-                case NOT_FOUND -> "Requested resource not found";
-                default -> "MCP tool call failed";
-            };
-            throw new ResponseStatusException(status, message);
+            throw responseStatusForToolError(exception);
         }
     }
 
+    private static ResponseStatusException responseStatusForToolError(
+            McpToolCallException exception) {
+        HttpStatus status = statusForToolError(exception);
+        String message = switch (status) {
+            case FORBIDDEN -> "You are not allowed to access this resource";
+            case NOT_FOUND -> "Requested resource not found";
+            case SERVICE_UNAVAILABLE ->
+                "MCP tool server (mcp-tool-server) is currently unavailable. "
+                        + "Unable to retrieve the requested data.";
+            default -> "MCP tool call failed";
+        };
+        return new ResponseStatusException(status, message);
+    }
+
     private static HttpStatus statusForToolError(McpToolCallException exception) {
+        if (exception instanceof McpToolUnavailableException) {
+            return HttpStatus.SERVICE_UNAVAILABLE;
+        }
         String message = exception.getMessage().toLowerCase(Locale.ROOT);
         String compactMessage = message.replaceAll("\\s+", "");
         if (message.contains("accessdeniedexception")

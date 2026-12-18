@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 
 import com.ticketflow.aiassistant.client.McpToolClient;
 import com.ticketflow.aiassistant.client.McpToolCallException;
+import com.ticketflow.aiassistant.client.McpToolUnavailableException;
 import com.ticketflow.aiassistant.service.AssistantChatService;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -61,6 +62,20 @@ class AssistantControllerTest {
         assertThrows(ResponseStatusException.class,
                 () -> controller.chat(new ChatRequest("  "), caller));
         verifyNoInteractions(assistantChatService);
+    }
+
+    @Test
+    void reportsMcpServerUnavailableForChat() {
+        when(assistantChatService.chat("Mes réservations", TOKEN))
+                .thenThrow(new McpToolUnavailableException("get_my_bookings",
+                        new IllegalStateException("connection refused")));
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+                () -> controller.chat(new ChatRequest("Mes réservations"), caller));
+
+        assertEquals(503, exception.getStatusCode().value());
+        assertEquals("MCP tool server (mcp-tool-server) is currently unavailable. "
+                + "Unable to retrieve the requested data.", exception.getReason());
     }
 
     @Test
