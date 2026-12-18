@@ -25,3 +25,7 @@ management:
 ticketflow:
   mcp:
     url: ${MCP_SERVER_URL:http://localhost:8090}/mcp
+  telegram:
+    bot-token: ${TELEGRAM_BOT_TOKEN:}
+    webhook-secret: ${TELEGRAM_WEBHOOK_SECRET:}
+    api-base-url: ${TELEGRAM_API_BASE_URL:https://api.telegram.org}

@@ -74,6 +74,12 @@ class TicketFlowToolsTest {
     }
 
     @Test
+    void myBookingsRejectsAnAnonymousMcpCaller() {
+        assertThrows(AccessDeniedException.class, tools::get_my_bookings);
+        verifyNoInteractions(bookingService);
+    }
+
+    @Test
     void bookingStatusRejectsARecordOwnedByAnotherSubject() {
         authenticateAs("user-123", "user-token");
         when(bookingService.getBooking(42L, "Bearer user-token")).thenReturn(
