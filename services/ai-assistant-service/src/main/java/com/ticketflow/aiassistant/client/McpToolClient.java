@@ -23,8 +23,11 @@ public class McpToolClient {
 
     public Object callTool(String bearerToken, String toolName, Map<String, Object> arguments) {
         var transport = HttpClientStreamableHttpTransport.builder(endpoint)
-                .httpRequestCustomizer((request, method, uri, body, context) ->
-                        request.header("Authorization", "Bearer " + bearerToken))
+                .httpRequestCustomizer((request, method, uri, body, context) -> {
+                    if (bearerToken != null && !bearerToken.isBlank()) {
+                        request.header("Authorization", "Bearer " + bearerToken);
+                    }
+                })
                 .build();
 
         try (McpSyncClient client = McpClient.sync(transport)
@@ -44,6 +47,10 @@ public class McpToolClient {
                         errorMessage.isBlank() ? "MCP tool returned an error" : errorMessage);
             }
             return result.structuredContent() != null ? result.structuredContent() : result.content();
+        } catch (McpToolCallException exception) {
+            throw exception;
+        } catch (RuntimeException exception) {
+            throw new McpToolCallException(toolName, "MCP server is unavailable", exception);
         }
     }
 }

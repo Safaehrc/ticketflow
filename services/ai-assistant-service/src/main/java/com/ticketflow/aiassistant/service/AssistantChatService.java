@@ -18,6 +18,15 @@ public class AssistantChatService {
             for the authenticated user. Ask a concise follow-up question if required details
             such as an event or booking ID are missing.
             """;
+    private static final String ANONYMOUS_SYSTEM_PROMPT = """
+            You are the TicketFlow assistant. Answer in the language used by the user.
+            You may answer questions about public events using the provided tools.
+            You do not have an authenticated TicketFlow account linked to this conversation.
+            Never claim to know or disclose the user's bookings or other personal data.
+            If the user asks for personal account information, explain that they must link
+            their account from an authenticated TicketFlow session first.
+            Never invent event details.
+            """;
 
     private final ChatClient chatClient;
     private final McpToolClient mcpToolClient;
@@ -28,6 +37,14 @@ public class AssistantChatService {
     }
 
     public String chat(String message, String bearerToken) {
+        if (bearerToken == null || bearerToken.isBlank()) {
+            return chatClient.prompt()
+                    .system(ANONYMOUS_SYSTEM_PROMPT)
+                    .user(message)
+                    .tools(new AssistantPublicMcpTools(mcpToolClient))
+                    .call()
+                    .content();
+        }
         AssistantMcpTools tools = new AssistantMcpTools(mcpToolClient, bearerToken);
         return chatClient.prompt()
                 .system(SYSTEM_PROMPT)
