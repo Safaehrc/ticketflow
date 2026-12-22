@@ -1,3 +1,7 @@
+
+
+
+
 # TicketFlow
 
 **A hands-on reference project for learning Spring Cloud and microservices, built around a real-world ticket booking platform.**
@@ -31,6 +35,7 @@ bookings, unreliable payment providers, and asynchronous notifications.
 | `event-service` | Events and seats catalog | Spring Web, JPA | Planned |
 | `config-server` | Centralized configuration | Spring Cloud Config | Planned |
 | `booking-service` | Booking and seat locking | OpenFeign, Resilience4J | Planned |
+| `mcp-tool-server` | Private MCP tools for public events and the signed-in user's bookings | Spring AI MCP, OAuth2 Resource Server | In progress |
 | `payment-service` | Simulated payment provider (random failures) | Resilience4J | Planned |
 | `notification-service` | Confirmation emails/SMS | Kafka consumer | Planned |
 | `ai-assistant-service` | Natural-language search, recommendations | Spring AI | Later |
@@ -60,7 +65,7 @@ To follow a lesson, check out its tag: `git checkout step-01-customer-service`.
 ## Tech stack
 
 Java 21 · Spring Boot 4 · Spring Cloud 2025.1 · Resilience4J · Apache Kafka ·
-PostgreSQL · Docker / Docker Compose · Spring AI (later)
+PostgreSQL · Docker / Docker Compose · Spring AI MCP
 
 ## Repository structure
 
