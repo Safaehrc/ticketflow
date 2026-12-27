@@ -174,11 +174,3 @@ pom.xml                   Root Maven reactor
 mvnw.cmd                  Maven Wrapper for Windows
 ```
 
-## License
-
-To be defined.
-
-## Author
-
-**AHAIDOUS Khadija** | [GitHub](https://github.com/kahaidous) ·
-[LinkedIn](https://www.linkedin.com/in/khadijaahaidous)
