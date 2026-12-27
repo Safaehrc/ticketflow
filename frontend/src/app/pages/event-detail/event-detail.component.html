@@ -1,0 +1,129 @@
+<section class="detail-page">
+  <a class="back-link" routerLink="/">← Retour aux événements</a>
+
+  @if (loading()) {
+    <div class="loading-state" role="status">Chargement de l'événement…</div>
+  } @else if (error() && !event()) {
+    <p class="error-message" role="alert">{{ error() }}</p>
+  } @else if (event(); as currentEvent) {
+    <div class="detail-layout">
+      <article class="event-content">
+        <div class="detail-art">
+          <div class="detail-art-orbit"></div>
+          <span class="detail-category">{{ currentEvent.category || 'Événement' }}</span>
+          <span class="detail-art-title">{{ currentEvent.title }}</span>
+          <span class="detail-art-date">{{ currentEvent.startsAt | date: 'EEEE d MMMM · HH:mm' : '' : 'fr' }}</span>
+        </div>
+
+        <div class="detail-heading">
+          <div>
+            <p class="eyebrow">À l'affiche</p>
+            <h1>{{ currentEvent.title }}</h1>
+            <p class="detail-summary">{{ currentEvent.summary }}</p>
+          </div>
+        </div>
+
+        <div class="event-facts">
+          <div class="fact">
+            <span class="fact-icon" aria-hidden="true">◷</span>
+            <div>
+              <span class="fact-label">Date et heure</span>
+              <strong>{{ currentEvent.startsAt | date: 'EEEE d MMMM yyyy · HH:mm' : '' : 'fr' }}</strong>
+            </div>
+          </div>
+          <div class="fact">
+            <span class="fact-icon" aria-hidden="true">⌖</span>
+            <div>
+              <span class="fact-label">Lieu</span>
+              <strong>{{ currentEvent.venue.name || 'Lieu à confirmer' }}</strong>
+              <span>{{ currentEvent.venue.city }}{{ currentEvent.venue.address ? ' · ' + currentEvent.venue.address : '' }}</span>
+            </div>
+          </div>
+          @if (currentEvent.organizer) {
+            <div class="fact">
+              <span class="fact-icon" aria-hidden="true">✦</span>
+              <div>
+                <span class="fact-label">Organisé par</span>
+                <strong>{{ currentEvent.organizer }}</strong>
+              </div>
+            </div>
+          }
+        </div>
+
+        @if (currentEvent.description) {
+          <div class="description">
+            <h2>À propos de l'événement</h2>
+            <p>{{ currentEvent.description }}</p>
+          </div>
+        }
+      </article>
+
+      <aside class="booking-card" aria-label="Réserver des places">
+        <p class="eyebrow">Votre prochaine sortie</p>
+        <h2>Choisissez vos places</h2>
+
+        @if (bookingCreated(); as booking) {
+          <div class="booking-success" role="status">
+            <span class="success-icon" aria-hidden="true">✓</span>
+            <h3>Place mise de côté !</h3>
+            <p>Votre réservation <strong>{{ booking.bookingReference }}</strong> est en attente de confirmation.</p>
+            <a class="button button-dark" routerLink="/mes-reservations">Voir mes réservations</a>
+          </div>
+        } @else {
+          @if (currentEvent.ticketTiers.length > 0) {
+            <fieldset class="tier-options">
+              <legend>Tarif</legend>
+              @for (tier of currentEvent.ticketTiers; track tier.id) {
+                <label class="tier-option" [class.selected]="selectedTierId() === tier.id">
+                  <input
+                    type="radio"
+                    name="ticket-tier"
+                    [value]="tier.id"
+                    [checked]="selectedTierId() === tier.id"
+                    [disabled]="tier.availableCapacity < 1"
+                    (change)="selectTier(tier)"
+                  />
+                  <span class="tier-copy">
+                    <strong>{{ tier.name }}</strong>
+                    <small>{{ tier.availableCapacity }} place{{ tier.availableCapacity > 1 ? 's' : '' }} restante{{ tier.availableCapacity > 1 ? 's' : '' }}</small>
+                  </span>
+                  <strong class="tier-price">{{ tier.price | currency: 'MAD' : 'symbol' : '1.0-0' : 'fr' }}</strong>
+                </label>
+              }
+            </fieldset>
+          } @else {
+            <div class="default-tier">
+              <span>Tarif standard</span>
+              <span>Places disponibles</span>
+            </div>
+          }
+
+          <label class="quantity-field">
+            <span>Nombre de places</span>
+            <select [value]="quantity()" (change)="setQuantityFromEvent($event)">
+              @for (count of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]; track count) {
+                <option [value]="count" [disabled]="count > maxAvailable()">{{ count }} place{{ count > 1 ? 's' : '' }}</option>
+              }
+            </select>
+          </label>
+
+          <p class="hold-note">Vos places sont bloquées pendant 15 minutes après réservation.</p>
+
+          @if (error()) {
+            <p class="error-message" role="alert">{{ error() }}</p>
+          }
+
+          @if (auth.isAuthenticated()) {
+            <button class="button button-accent reserve-button" type="button" (click)="reserve()" [disabled]="submitting() || (currentEvent.ticketTiers.length > 0 && (!selectedTier() || quantity() > maxAvailable()))">
+              {{ submitting() ? 'Réservation…' : 'Réserver mes places' }}
+            </button>
+          } @else {
+            <button class="button button-dark reserve-button" type="button" (click)="login()">Se connecter pour réserver</button>
+            <p class="login-hint">La réservation nécessite un compte TicketFlow.</p>
+          }
+          <p class="secure-note"><span aria-hidden="true">✓</span> Réservation sécurisée avec TicketFlow</p>
+        }
+      </aside>
+    </div>
+  }
+</section>

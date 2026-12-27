@@ -1,0 +1,102 @@
+<div class="app-shell">
+  <header class="site-header">
+    <a class="brand" routerLink="/" aria-label="TicketFlow, accueil">
+      <span class="brand-mark" aria-hidden="true">T</span>
+      <span>ticketflow<span class="brand-period">.</span></span>
+    </a>
+
+    <nav class="main-nav" aria-label="Navigation principale">
+      <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Découvrir</a>
+      @if (auth.isClient()) {
+        <a routerLink="/mon-espace" routerLinkActive="active">Mon espace</a>
+        <a routerLink="/mes-billets" routerLinkActive="active">Mes billets</a>
+        <a routerLink="/mes-reservations" routerLinkActive="active">Mes réservations</a>
+      }
+      @if (auth.isAdmin()) {
+        <a routerLink="/admin" routerLinkActive="active">Administration</a>
+      }
+      @if (auth.isOrganizer() || auth.isAdmin()) {
+        <a routerLink="/organisateur" routerLinkActive="active">Espace organisateur</a>
+      }
+      @if (auth.isAuthenticated()) {
+        <a routerLink="/assistant" routerLinkActive="active">Assistant</a>
+      }
+    </nav>
+
+    <div class="account-actions">
+      @if (auth.isAuthenticated()) {
+        @if (auth.isClient()) {
+          <div class="notification-menu">
+            <button
+              class="notification-toggle"
+              type="button"
+              aria-label="Afficher les notifications"
+              [attr.aria-expanded]="notificationsOpen()"
+              aria-controls="customer-notifications"
+              (click)="toggleNotifications()"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" />
+              </svg>
+              @if (notifications().length > 0) {
+                <span class="notification-count">{{ notifications().length > 9 ? '9+' : notifications().length }}</span>
+              }
+            </button>
+            @if (notificationsOpen()) {
+              <section class="notification-popover" id="customer-notifications" aria-label="Mes notifications">
+                <div class="notification-popover-heading">
+                  <div>
+                    <p class="eyebrow">Votre activité</p>
+                    <h2>Notifications</h2>
+                  </div>
+                  <button class="notification-close" type="button" aria-label="Fermer les notifications" (click)="closeNotifications()">×</button>
+                </div>
+                @if (notificationsLoading()) {
+                  <p class="notification-message" role="status">Chargement de vos notifications…</p>
+                } @else if (notificationsError()) {
+                  <p class="notification-error" role="alert">{{ notificationsError() }}</p>
+                } @else if (notifications().length === 0) {
+                  <p class="notification-message">Vous n’avez aucune notification pour le moment.</p>
+                } @else {
+                  <div class="notification-items">
+                    @for (notification of notifications(); track notification.id) {
+                      <article class="notification-item">
+                        <div class="notification-item-top">
+                          <strong>{{ notification.subject }}</strong>
+                          <span [class.sent]="notification.status === 'SENT'">{{ notification.status === 'SENT' ? 'Envoyée' : 'Échec' }}</span>
+                        </div>
+                        <p>{{ formatNotificationContent(notification.content) }}</p>
+                        <small>{{ notification.channel }} · {{ notification.createdAt | date: 'd MMM yyyy · HH:mm' : '' : 'fr' }}</small>
+                      </article>
+                    }
+                  </div>
+                }
+              </section>
+            }
+          </div>
+        }
+        <span class="account-name">{{ auth.username() || 'Mon compte' }}</span>
+        <button class="button button-outline button-small" type="button" (click)="logout()">Déconnexion</button>
+      } @else {
+        <button class="button button-dark button-small" type="button" (click)="login()">Se connecter</button>
+      }
+    </div>
+  </header>
+
+  @if (auth.error()) {
+    <p class="auth-warning" role="status">{{ auth.error() }}</p>
+  }
+
+  <main>
+    <router-outlet />
+  </main>
+
+  <footer class="site-footer">
+    <a class="brand brand-footer" routerLink="/">
+      <span class="brand-mark" aria-hidden="true">T</span>
+      <span>ticketflow<span class="brand-period">.</span></span>
+    </a>
+    <span>Les bons moments commencent ici.</span>
+    <span class="footer-year">© {{ year }} TicketFlow</span>
+  </footer>
+</div>

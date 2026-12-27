@@ -17,6 +17,12 @@ public class PaymentRouteConfig {
                 .route("ticket-service-api", route -> route
                         .path("/api/v1/tickets/**")
                         .uri("lb://ticket-service"))
+                .route("notification-service-api", route -> route
+                        .path("/api/notifications/**")
+                        .uri("lb://notification-service"))
+                .route("ai-assistant-service-api", route -> route
+                        .path("/api/v1/assistant/**")
+                        .uri("lb://ai-assistant-service"))
                 .route("event-service-api", route -> route
                         .path("/api/v1/events/**")
                         .uri("lb://event-service"))

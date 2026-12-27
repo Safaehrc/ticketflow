@@ -1,107 +1,184 @@
-
-
-
-
 # TicketFlow
 
-**A hands-on reference project for learning Spring Cloud and microservices, built around a real-world ticket booking platform.**
+TicketFlow is an event discovery and ticket booking application built with an
+Angular frontend and a set of Spring microservices. It is also a learning
+project for distributed application patterns, including service discovery,
+centralized configuration, asynchronous messaging, and service-to-service
+communication.
 
-TicketFlow is an open-source educational project that takes you from
-"what is a microservice?" to building resilient, event-driven, observable
-distributed systems with the Spring ecosystem.
+The interface is in French. Authentication and role-based access are provided
+by Keycloak. Payments and outbound notifications are demonstrations only.
 
-Instead of yet another e-commerce demo, it tackles problems that naturally
-require distributed-systems patterns: limited seat inventory, concurrent
-bookings, unreliable payment providers, and asynchronous notifications.
+## Application features
 
-## What you will learn
+| User | Features |
+|---|---|
+| Visitor | Browse, search, filter, and view published events |
+| `CLIENT` | Reserve places, simulate payment, cancel pending reservations, manage a profile, view bookings and QR tickets, review notification history, link a Telegram account |
+| `ORGANIZER` | Create and publish events, manage event details and publication status, add categories and venues, look up reservations, validate tickets by code or QR scan |
+| `ADMIN` | Use organizer tools; review all bookings, confirm or cancel pending bookings, manage customer profiles, inspect tickets and notification logs, update the demonstration configuration message |
+| Authenticated user | Ask the assistant about public events and their own bookings |
 
-- **Service discovery & routing**: Eureka and Spring Cloud Gateway
-- **Centralized configuration**: Spring Cloud Config with dynamic refresh
-- **Inter-service communication**: declarative REST clients with OpenFeign
-- **Resilience**: circuit breaker, retry, timeout, bulkhead and fallbacks (Resilience4J)
-- **Event-driven architecture**: asynchronous messaging with Apache Kafka
-- **Distributed transactions**: Saga pattern, Outbox pattern, idempotency
-- **Containerization**: Docker and Docker Compose
-- **AI integration** *(later)*: natural-language search and RAG assistant with Spring AI
+### Booking and ticket flow
+
+1. A client selects an event and reserves places. The booking is held in
+   `PENDING_PAYMENT` for 15 minutes while capacity is reserved.
+2. The client confirms using the local payment simulation. **No real payment
+   method is used and no money is charged.**
+3. A confirmed booking produces a Kafka event. The ticket service issues
+   individual tickets with QR codes, and the notification service records
+   simulated notification results.
+4. An organizer scans a QR code or enters its code to validate a ticket.
 
 ## Architecture
 
-| Module | Role | Key technology | Status |
-|---|---|---|---|
-| `customer-service` | Customer profiles (CRUD) | Spring Web, JPA | Done |
-| `api-gateway` | Single entry point, routing, rate limiting | Spring Cloud Gateway | In progress |
-| `discovery-server` | Service registry | Eureka | Planned |
-| `event-service` | Events and seats catalog | Spring Web, JPA | Planned |
-| `config-server` | Centralized configuration | Spring Cloud Config | Planned |
-| `booking-service` | Booking and seat locking | OpenFeign, Resilience4J | Planned |
-| `mcp-tool-server` | Private MCP tools for public events and the signed-in user's bookings | Spring AI MCP, OAuth2 Resource Server | In progress |
-| `payment-service` | Simulated payment provider (random failures) | Resilience4J | Planned |
-| `notification-service` | Confirmation emails/SMS | Kafka consumer | Planned |
-| `ai-assistant-service` | Natural-language search, recommendations | Spring AI | Later |
+The frontend calls the API gateway at port `8080`. The gateway routes requests
+to backend services; Eureka provides service discovery. Services own separate
+data stores, and Kafka carries booking events to ticket and notification
+consumers.
 
-## Roadmap
+| Component | Port | Responsibility |
+|---|---:|---|
+| Angular frontend | 4200 | Public event catalogue and role-based user workspaces |
+| API gateway | 8080 | Authenticated entry point and routing to business services |
+| Customer service | 8081 | Customer profiles and demonstration configuration message |
+| Event service | 8082 | Event catalogue, venues, categories, capacity and event management |
+| Booking service | 8083 | Reservations, capacity coordination, booking lifecycle and outbox |
+| Notification service | 8084 | Kafka consumer and notification history (simulated delivery) |
+| Payment service | 8085 | Local payment simulation; never charges a payment method |
+| Ticket service | 8086 | Ticket issuance, history and QR-code validation |
+| MCP tool server | 8090 | Private tools for public events and the authenticated user's bookings |
+| AI assistant service | 8091 | Authenticated assistant API and optional Telegram integration |
+| Config Server | 8888 | Centralized service configuration |
+| Eureka discovery server | 8761 | Service registry |
+| Kafka | 9092 | Booking event transport |
 
-Each step has a Git tag and a lesson in `docs/lessons/`.
+PostgreSQL databases are provisioned for customer, event, booking, ticket and
+notification data. Kafka and its ZooKeeper dependency also use Docker volumes.
+The MCP server is internal to the Compose network and does not publish its port
+to the host.
 
-| Tag | Content |
+### Technology
+
+- Frontend: Angular 21, TypeScript, RxJS
+- Backend: Java 21, Spring Boot, Spring Cloud Gateway, Eureka and Config Server
+- Data and messaging: PostgreSQL, Spring Data JPA, Apache Kafka
+- Security: Keycloak, OAuth 2.0 / JWT, role-based authorization
+- Assistant: Spring AI MCP tools with Ollama; optional Telegram Bot API
+- Local orchestration: Docker Compose
+
+The root Maven reactor covers the core services declared in `pom.xml`.
+`payment-service` and `ticket-service` are standalone Maven projects, and
+`notification-service` can be built directly by its own POM. Check the relevant
+service POM when building those modules independently.
+
+## Run locally with Docker Compose
+
+### Prerequisites
+
+- Docker Desktop with Docker Compose
+- A running Keycloak instance reachable at `http://localhost:8180`
+- A Keycloak realm named `ticketflow-realm`, configured with the `CLIENT`,
+  `ORGANIZER`, and `ADMIN` roles
+- A confidential Keycloak client named `ticketflow-booking-client` for the
+  booking service's service-to-service calls
+
+Keycloak is not included in `infra/docker-compose.yml`. Configure the frontend
+as a **public** client named `ticketflow-frontend`, enable Standard Flow with
+PKCE `S256`, and set `http://localhost:4200/*` as a valid redirect URI and
+`http://localhost:4200` as a Web Origin. The [frontend README](frontend/README.md)
+contains its local run instructions.
+
+Set the confidential client's secret in the current PowerShell session, then
+start the application from the repository root:
+
+```powershell
+$env:KEYCLOAK_BOOKING_CLIENT_SECRET = "<secret-from-keycloak>"
+docker compose -f infra\docker-compose.yml up --build -d
+```
+
+Do not commit the real secret. Alternatively, put it in a root `.env` file
+ignored by Git. Docker Compose uses development database credentials by
+default; override them with environment variables for any shared environment.
+
+Compose starts the backend and infrastructure, but not the Angular frontend.
+In a second PowerShell window, start the frontend:
+
+```powershell
+Set-Location frontend
+npm ci
+npm start
+```
+
+Open the application at `http://localhost:4200`. The frontend dev server proxies
+`/api` requests to the gateway on port `8080`. Keycloak login, protected
+features, and booking flows require the realm and clients to be configured.
+
+### Optional integrations
+
+- **Assistant chat:** the chat endpoint uses the `llama3.2:latest` Ollama model
+  by default. Run Ollama on the host, make the model available, and ensure
+  Docker can reach it at `http://host.docker.internal:11434`. Configure
+  `OLLAMA_BASE_URL` or `OLLAMA_MODEL` to use a different endpoint or model.
+- **Telegram:** set `TELEGRAM_BOT_TOKEN` and a strong
+  `TELEGRAM_WEBHOOK_SECRET`, then configure Telegram's webhook to reach the
+  public HTTPS URL that forwards to the assistant service. Account links,
+  access tokens and Telegram update IDs are held in memory and are cleared when
+  the service restarts.
+
+Useful local URLs:
+
+| Service | URL |
 |---|---|
-| `step-00-setup` | Parent POM, repo structure, CI |
-| `step-01-customer-service` | First business service |
-| `step-02-gateway-static` | Gateway with static routes |
-| `step-03-discovery` | Eureka + load-balanced routing |
-| `step-04-event-service` | Second business service |
-| `step-05-config` | Config Server |
-| `step-06-booking-feign` | booking-service + OpenFeign |
-| `step-07-resilience` | payment-service + Resilience4J |
-| `step-08-kafka` | Events + notification-service |
-| `step-09-saga` | Saga, Outbox, idempotency |
-| `step-10-security` | Keycloak (customer-service integration) |
-| `step-11-observability` | Tracing and metrics |
-| `step-12-ai` | Spring AI |
+| Frontend | <http://localhost:4200> |
+| API gateway health | <http://localhost:8080/actuator/health> |
+| Eureka dashboard | <http://localhost:8761> |
+| Config Server health | <http://localhost:8888/actuator/health> |
 
-To follow a lesson, check out its tag: `git checkout step-01-customer-service`.
+Stop the containers while retaining database and Kafka data:
 
-## Tech stack
+```powershell
+docker compose -f infra\docker-compose.yml down
+```
 
-Java 21 · Spring Boot 4 · Spring Cloud 2025.1 · Resilience4J · Apache Kafka ·
-PostgreSQL · Docker / Docker Compose · Spring AI MCP
+To delete persisted development data as well, remove the Compose volumes
+explicitly with `docker compose -f infra\docker-compose.yml down --volumes`.
 
-## Repository structure
+## Run and test from source
 
-    ticketflow/
-    ├── docs/            # lessons, ADRs, templates
-    ├── infra/           # docker-compose and infrastructure config
-    ├── config-repo/     # configuration served by the config server
-    └── services/        # one folder per microservice, each with its own README
+Build and test the root Maven reactor:
 
-Every module is independently runnable and testable, and documents itself in
-its own `README.md`.
+```powershell
+.\mvnw.cmd clean verify
+```
 
-## Getting started
+To run the frontend without Docker, first start the required backend services
+and Keycloak, then run:
 
-Prerequisites: JDK 21, Maven (or the included wrapper), Docker.
+```powershell
+Set-Location frontend
+npm ci
+npm start
+```
 
-    git clone https://github.com/<your-user>/ticketflow.git
-    cd ticketflow
-    mvn clean verify
+Run frontend tests with `npm test -- --watch=false`. For service-specific
+instructions, see the README files in the corresponding service directories.
 
-## Who is this for?
+## Repository layout
 
-Java developers who know Spring Boot basics and want to move into
-microservices, and anyone preparing for backend or architecture interviews.
-
-<!--
-## Contributing
-
-Contributions, issues and exercises are welcome. A `CONTRIBUTING.md` will be
-added soon.
--->
+```text
+frontend/                 Angular application
+infra/docker-compose.yml  Local multi-service environment
+services/                 Spring services and service-specific documentation
+pom.xml                   Root Maven reactor
+mvnw.cmd                  Maven Wrapper for Windows
+```
 
 ## License
 
-To be defined (MIT recommended for an educational project).
+To be defined.
 
 ## Author
 
-**AHAIDOUS Khadija**   | [GitHub](https://github.com/kahaidous>) · [LinkedIn](https://www.linkedin.com/in/khadijaahaidous)
+**AHAIDOUS Khadija** | [GitHub](https://github.com/kahaidous) ·
+[LinkedIn](https://www.linkedin.com/in/khadijaahaidous)

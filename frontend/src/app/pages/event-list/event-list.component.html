@@ -1,0 +1,148 @@
+<section class="hero">
+  <div class="hero-content">
+    <p class="eyebrow">Vivez le moment</p>
+    <h1>Des événements<br /><span>qui vous ressemblent.</span></h1>
+    <p class="hero-copy">
+      Concerts, spectacles et rencontres : trouvez votre prochaine sortie et réservez vos places en
+      quelques clics.
+    </p>
+    <form class="search-panel" (ngSubmit)="search()">
+      <label>
+        <span>Qu'avez-vous envie de voir ?</span>
+        <input
+          name="query"
+          [ngModel]="query()"
+          (ngModelChange)="query.set($event)"
+          placeholder="Concert, festival, théâtre…"
+        />
+      </label>
+      <span class="search-divider" aria-hidden="true"></span>
+      <label>
+        <span>Où ?</span>
+        <input
+          name="city"
+          [ngModel]="city()"
+          (ngModelChange)="city.set($event)"
+          placeholder="Une ville"
+        />
+      </label>
+      <label class="category-field">
+        <span>Quel style ?</span>
+        <select
+          name="category"
+          [ngModel]="category()"
+          (ngModelChange)="selectCategory($event)"
+        >
+          <option value="">Tous les styles</option>
+          @for (item of categories(); track item) {
+            <option [value]="item">{{ item }}</option>
+          }
+        </select>
+      </label>
+      <button class="button button-accent search-button" type="submit" [disabled]="loading()">
+        <span aria-hidden="true">⌕</span>
+        Rechercher
+      </button>
+    </form>
+    <div class="hero-note">
+      <span class="live-dot"></span>
+      <span>Vos prochaines sorties commencent ici</span>
+    </div>
+  </div>
+  <div class="hero-art" aria-hidden="true">
+    <div class="art-glow"></div>
+    <div class="art-card art-card-back">
+      <span class="art-stamp">LIVE</span>
+      <span class="art-lines"></span>
+    </div>
+    <div class="art-card art-card-front">
+      <span class="art-sun"></span>
+      <span class="art-moon"></span>
+      <span class="art-mountain"></span>
+      <span class="art-ticket">TON<br />PROCHAIN<br />SOUVENIR</span>
+      <span class="art-ticket-date">20:00 · RABAT</span>
+    </div>
+    <span class="art-spark spark-one">✳</span>
+    <span class="art-spark spark-two">✦</span>
+    <span class="art-circle"></span>
+  </div>
+</section>
+
+<section class="events-section" aria-labelledby="events-title">
+  <div class="section-heading">
+    <div>
+      <p class="eyebrow">À ne pas manquer</p>
+      <h2 id="events-title">Les événements à venir</h2>
+      <p class="section-subtitle">
+        @if (totalEvents() > 0) {
+          {{ totalEvents() }} événement{{ totalEvents() > 1 ? 's' : '' }} à découvrir
+        } @else {
+          La scène vous attend
+        }
+      </p>
+    </div>
+    @if (query() || city() || category()) {
+      <button class="text-button" type="button" (click)="clearFilters()">Effacer les filtres</button>
+    }
+  </div>
+
+  @if (loading()) {
+    <div class="loading-state" role="status">Recherche des événements…</div>
+  } @else if (error()) {
+    <p class="error-message" role="alert">{{ error() }}</p>
+  } @else if (events().length === 0) {
+    <div class="empty-state">
+      <span class="empty-icon" aria-hidden="true">✦</span>
+      <h2>Aucun événement trouvé</h2>
+      <p>Essayez une autre recherche ou une autre ville.</p>
+      <button class="button button-outline" type="button" (click)="clearFilters()">Voir tous les événements</button>
+    </div>
+  } @else {
+    <div class="event-grid">
+      @for (event of events(); track event.id; let index = $index) {
+        <article class="event-card" [class]="'event-card card-tone-' + (index % 4)">
+          <a class="event-art" [routerLink]="['/evenements', event.id]" [attr.aria-label]="'Découvrir ' + event.title">
+            <span class="event-art-noise"></span>
+            <span class="event-art-category">{{ event.category || 'Événement' }}</span>
+            <span class="event-art-title">{{ event.title }}</span>
+            <span class="event-art-date">{{ event.startsAt | date: 'd MMM · HH:mm' : '' : 'fr' }}</span>
+            <span class="event-art-orbit"></span>
+          </a>
+          <div class="event-card-body">
+            <div class="event-meta">
+              <span class="event-location"><span aria-hidden="true">⌖</span> {{ event.city || 'Lieu à confirmer' }}</span>
+              @if (event.available) {
+                <span class="availability"><span></span> Disponible</span>
+              } @else {
+                <span class="sold-out">Complet</span>
+              }
+            </div>
+            <h3><a [routerLink]="['/evenements', event.id]">{{ event.title }}</a></h3>
+            <p class="event-summary">{{ event.summary }}</p>
+            <div class="event-card-footer">
+              <span class="event-price">
+                @if (event.startingPrice !== null) {
+                  Dès <strong>{{ event.startingPrice | currency: 'MAD' : 'symbol' : '1.0-0' : 'fr' }}</strong>
+                } @else {
+                  <strong>Prix à venir</strong>
+                }
+              </span>
+              <a class="card-arrow" [routerLink]="['/evenements', event.id]" [attr.aria-label]="'Réserver ' + event.title">↗</a>
+            </div>
+          </div>
+        </article>
+      }
+    </div>
+    @if (totalPages() > 1) {
+      <div class="pagination" aria-label="Pagination des événements">
+        <button class="button button-outline button-small" type="button" (click)="changePage(page() - 1)" [disabled]="page() === 0">
+          ← Précédent
+        </button>
+        <span>Page {{ page() + 1 }} sur {{ totalPages() }}</span>
+        <button class="button button-outline button-small" type="button" (click)="changePage(page() + 1)" [disabled]="page() + 1 >= totalPages()">
+          Suivant →
+        </button>
+      </div>
+    }
+  }
+</section>

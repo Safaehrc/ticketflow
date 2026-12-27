@@ -22,6 +22,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(properties = {
+        "eureka.client.enabled=false",
         "ticketflow.telegram.webhook-secret=http-test-secret",
         "ticketflow.telegram.bot-token=test-token"
 })

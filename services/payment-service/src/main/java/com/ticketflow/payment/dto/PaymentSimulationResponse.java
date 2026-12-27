@@ -2,12 +2,11 @@ package com.ticketflow.payment.dto;
 
 import java.math.BigDecimal;
 
-public record PaymentRequest(
-        Long bookingId,
+public record PaymentSimulationResponse(
+        String paymentId,
         String bookingReference,
         BigDecimal amount,
         String currency,
-        String paymentMethod,
-        Boolean success
-) {
+        String status,
+        String mode) {
 }

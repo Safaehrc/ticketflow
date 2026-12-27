@@ -2,10 +2,10 @@ package com.ticketflow.customerservice.controllers;
 
 import com.ticketflow.customerservice.dto.CustomerRequest;
 import com.ticketflow.customerservice.dto.CustomerResponse;
+import com.ticketflow.customerservice.dto.PageResponse;
 import com.ticketflow.customerservice.service.CustomerService;
 import jakarta.validation.Valid;
 import java.net.URI;
-import java.util.List;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
@@ -74,8 +75,11 @@ public class CustomerController {
 
     @GetMapping
     @PreAuthorize("hasRole('ADMIN')")
-    List<CustomerResponse> list() {
-        return service.list().stream().map(CustomerResponse::from).toList();
+    PageResponse<CustomerResponse> list(
+            @RequestParam(required = false) String q,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return service.search(q, page, size).map(CustomerResponse::from);
     }
 
     @PutMapping("/{id}")

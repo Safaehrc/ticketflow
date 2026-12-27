@@ -1,12 +1,15 @@
 package com.ticketflow.bookingservice.entities;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.Check;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
 @Entity
 @Table(name = "bookings")
+@Check(name = "bookings_status_check", constraints =
+        "status in ('PENDING_PAYMENT', 'CONFIRMED', 'EXPIRED', 'CANCELLED', 'REFUND_PENDING', 'REFUNDED')")
 public class Booking {
 
     @Id
@@ -119,7 +122,16 @@ public class Booking {
         if (this.status != BookingStatus.PENDING_PAYMENT && this.status != BookingStatus.CONFIRMED) {
             throw new IllegalStateException("Cannot cancel booking in state: " + this.status);
         }
-        this.status = BookingStatus.CANCELLED;
+        this.status = this.status == BookingStatus.CONFIRMED
+                ? BookingStatus.REFUND_PENDING
+                : BookingStatus.CANCELLED;
+    }
+
+    public void markRefunded() {
+        if (this.status != BookingStatus.REFUND_PENDING) {
+            throw new IllegalStateException("Cannot refund booking in state: " + this.status);
+        }
+        this.status = BookingStatus.REFUNDED;
     }
 
     public void expire() {

@@ -1,7 +1,12 @@
 package com.ticketflow.notificationservice.controllers;
 
+import com.ticketflow.notificationservice.dto.PageResponse;
+import com.ticketflow.notificationservice.entities.NotificationChannel;
 import com.ticketflow.notificationservice.entities.NotificationLog;
+import com.ticketflow.notificationservice.entities.NotificationStatus;
 import com.ticketflow.notificationservice.repos.NotificationLogRepo;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -35,8 +40,19 @@ public class NotificationController {
     /** Liste toutes les notifications enregistrées. */
     @GetMapping
     @PreAuthorize("hasRole('ADMIN')")
-    public List<NotificationLog> findAll() {
-        return repo.findAll();
+    public PageResponse<NotificationLog> findAll(
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) NotificationStatus status,
+            @RequestParam(required = false) NotificationChannel channel,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.min(Math.max(size, 1), 50);
+        String normalizedQuery = q == null || q.isBlank() ? null : q.trim();
+        Page<NotificationLog> result = repo.search(normalizedQuery, status, channel,
+                PageRequest.of(safePage, safeSize));
+        return new PageResponse<>(result.getContent(), result.getNumber(), result.getSize(),
+                result.getTotalElements(), result.getTotalPages());
     }
 
     @GetMapping("/me")

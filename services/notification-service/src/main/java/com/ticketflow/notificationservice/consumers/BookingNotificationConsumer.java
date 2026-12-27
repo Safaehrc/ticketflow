@@ -130,6 +130,7 @@ public class BookingNotificationConsumer {
             case "BookingConfirmed" -> "Réservation confirmée — " + aggregateId;
             case "BookingExpired"   -> "Réservation expirée — " + aggregateId;
             case "BookingCancelled" -> "Réservation annulée — " + aggregateId;
+            case "BookingRefunded" -> "Remboursement simulé — " + aggregateId;
             default -> "Événement de réservation — " + aggregateId;
         };
     }
@@ -141,7 +142,7 @@ public class BookingNotificationConsumer {
         return switch (eventType) {
             case "BookingCreated" -> String.format(
                     "Votre réservation %s pour '%s' (catégorie %s, %d place(s)) a été créée. " +
-                    "Montant total : %.2f €. Elle expire le %s.",
+                    "Montant total : %.2f MAD. Elle expire le %s.",
                     aggregateId, payload.eventTitle(), payload.tierName(),
                     payload.quantity(), payload.totalPrice(), payload.expiresAt());
             case "BookingConfirmed" -> String.format(
@@ -151,8 +152,12 @@ public class BookingNotificationConsumer {
                     "Votre réservation %s pour '%s' a expiré faute de paiement.",
                     aggregateId, payload.eventTitle());
             case "BookingCancelled" -> String.format(
-                    "Votre réservation %s pour '%s' a été annulée. Remboursement en cours.",
+                    "Votre réservation %s pour '%s' a été annulée.",
                     aggregateId, payload.eventTitle());
+            case "BookingRefunded" -> String.format(
+                    "Votre réservation %s pour '%s' a été annulée. Remboursement simulé : %.2f MAD. " +
+                    "Aucun versement bancaire réel n’a été effectué.",
+                    aggregateId, payload.eventTitle(), payload.totalPrice());
             default -> "Événement " + eventType + " reçu pour la réservation " + aggregateId + ".";
         };
     }

@@ -1,0 +1,435 @@
+<section class="organizer-page">
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">{{ auth.isAdmin() ? 'Espace administrateur' : 'Espace organisateur' }}</p>
+      <h1>Gestion des événements</h1>
+      <p>Gérez vos événements et consultez une réservation à partir de sa référence.</p>
+    </div>
+    <span class="role-badge">{{ auth.isAdmin() ? 'ADMIN' : 'ORGANIZER' }}</span>
+  </div>
+
+  <nav class="organizer-nav" aria-label="Navigation de l’espace organisateur">
+    <a href="#create-event" (click)="scrollToSection($event, 'create-event')">Créer un événement</a>
+    <a href="#managed-events" (click)="scrollToSection($event, 'managed-events')">Événements gérés</a>
+    <a href="#ticket-validation" (click)="scrollToSection($event, 'ticket-validation')">Vérifier un billet</a>
+    <a href="#booking-lookup" (click)="scrollToSection($event, 'booking-lookup')">Rechercher une réservation</a>
+    @if (auth.isAdmin()) {
+      <a href="#all-bookings" (click)="scrollToSection($event, 'all-bookings')">Toutes les réservations</a>
+    }
+  </nav>
+
+  <section id="create-event" class="event-creation-card" aria-labelledby="create-event-title">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">Publication</p>
+        <h2 id="create-event-title">Créer un événement</h2>
+      </div>
+    </div>
+
+    @if (eventError()) {
+      <p class="error-message" role="alert">{{ eventError() }}</p>
+    }
+    @if (eventSuccess()) {
+      <p class="success-message" role="status">{{ eventSuccess() }}</p>
+    }
+    @if (optionsError()) {
+      <p class="error-message" role="alert">{{ optionsError() }}</p>
+    }
+
+    <form class="event-form" [formGroup]="eventForm" (ngSubmit)="createEvent()">
+      <div class="form-grid">
+        <label class="form-field full-width">
+          <span>Titre de l’événement <i>*</i></span>
+          <input formControlName="title" placeholder="Ex. Festival des musiques du monde" />
+          @if (eventForm.controls.title.touched && eventForm.controls.title.invalid) {
+            <small>Le titre est obligatoire (200 caractères maximum).</small>
+          }
+        </label>
+
+        <label class="form-field full-width">
+          <span>Résumé <i>*</i></span>
+          <textarea formControlName="summary" rows="2" maxlength="500" placeholder="Une phrase pour donner envie…"></textarea>
+          <small>500 caractères maximum</small>
+        </label>
+
+        <label class="form-field full-width">
+          <span>Description détaillée</span>
+          <textarea formControlName="description" rows="4" maxlength="4000" placeholder="Programme, informations pratiques…"></textarea>
+        </label>
+
+        <div class="form-field">
+          <span>Catégorie <i>*</i></span>
+          <select formControlName="categoryId">
+            <option [ngValue]="0" disabled>Sélectionner</option>
+            @for (category of categories(); track category.id) {
+              <option [ngValue]="category.id">{{ category.name }}</option>
+            }
+          </select>
+          <button class="text-button option-add-button" type="button" (click)="categoryAdding.set(!categoryAdding())">
+            + Ajouter une catégorie
+          </button>
+        </div>
+
+        <div class="form-field">
+          <span>Lieu <i>*</i></span>
+          <select formControlName="venueId">
+            <option [ngValue]="0" disabled>Sélectionner</option>
+            @for (venue of venues(); track venue.id) {
+              <option [ngValue]="venue.id">{{ venue.name }} · {{ venue.city }}</option>
+            }
+          </select>
+          <button class="text-button option-add-button" type="button" (click)="venueAdding.set(!venueAdding())">
+            + Ajouter un lieu
+          </button>
+        </div>
+
+        @if (categoryAdding()) {
+          <div class="option-creator full-width">
+            <label class="form-field">
+              <span>Nouvelle catégorie</span>
+              <input id="new-category-name" name="newCategoryName" [ngModel]="newCategoryName()" (ngModelChange)="newCategoryName.set($event)"
+                [ngModelOptions]="{standalone: true}" maxlength="100" placeholder="Ex. Conférence" />
+            </label>
+            <button class="button button-outline button-small" type="button" (click)="addCategory()"
+              [disabled]="categoryBusy() || !newCategoryName().trim()">
+              {{ categoryBusy() ? 'Ajout…' : 'Ajouter' }}
+            </button>
+          </div>
+        }
+
+        @if (venueAdding()) {
+          <div class="option-creator venue-creator full-width">
+            <label class="form-field">
+              <span>Nom du lieu <i>*</i></span>
+              <input id="new-venue-name" name="newVenueName" [ngModel]="newVenueName()" (ngModelChange)="newVenueName.set($event)"
+                [ngModelOptions]="{standalone: true}" maxlength="200" placeholder="Ex. Salle Atlas" />
+            </label>
+            <label class="form-field">
+              <span>Ville <i>*</i></span>
+              <input id="new-venue-city" name="newVenueCity" [ngModel]="newVenueCity()" (ngModelChange)="newVenueCity.set($event)"
+                [ngModelOptions]="{standalone: true}" maxlength="100" placeholder="Casablanca" autocomplete="address-level2" />
+            </label>
+            <label class="form-field">
+              <span>Adresse</span>
+              <input id="new-venue-address" name="newVenueAddress" [ngModel]="newVenueAddress()" (ngModelChange)="newVenueAddress.set($event)"
+                [ngModelOptions]="{standalone: true}" maxlength="300" placeholder="Adresse complète" autocomplete="street-address" />
+            </label>
+            <label class="form-field">
+              <span>Capacité <i>*</i></span>
+              <input id="new-venue-capacity" name="newVenueCapacity" type="number" min="1" step="1" [ngModel]="newVenueCapacity()"
+                (ngModelChange)="newVenueCapacity.set($event)" [ngModelOptions]="{standalone: true}" />
+            </label>
+            <button class="button button-outline button-small" type="button" (click)="addVenue()"
+              [disabled]="venueBusy() || !newVenueName().trim() || !newVenueCity().trim() || newVenueCapacity() < 1">
+              {{ venueBusy() ? 'Ajout…' : 'Ajouter' }}
+            </button>
+          </div>
+        }
+
+        <label class="form-field">
+          <span>Date et heure de début <i>*</i></span>
+          <input type="datetime-local" formControlName="startsAt" />
+        </label>
+
+        <label class="form-field">
+          <span>Date et heure de fin</span>
+          <input type="datetime-local" formControlName="endsAt" />
+        </label>
+
+        <label class="form-field full-width">
+          <span>Organisateur <i>*</i></span>
+          <input formControlName="organizer" placeholder="Nom de l'organisateur" />
+        </label>
+      </div>
+
+      <div class="tiers-heading">
+        <div><h3>Tarifs et capacités</h3><p>Ajoutez au moins un type de billet.</p></div>
+        <button class="text-button" type="button" (click)="addTier()">+ Ajouter un tarif</button>
+      </div>
+
+      <div class="tier-list" formArrayName="ticketTiers">
+        @for (tier of ticketTiers.controls; track $index; let index = $index) {
+          <div class="tier-row" [formGroupName]="index">
+            <label class="form-field">
+              <span>Nom du tarif</span>
+              <input formControlName="name" placeholder="STANDARD" />
+            </label>
+            <label class="form-field">
+              <span>Prix (MAD)</span>
+              <input type="number" min="0.01" step="0.01" formControlName="price" />
+            </label>
+            <label class="form-field">
+              <span>Places</span>
+              <input type="number" min="1" step="1" formControlName="capacity" />
+            </label>
+            <button class="remove-tier" type="button" (click)="removeTier(index)"
+              [disabled]="ticketTiers.length <= 1" [attr.aria-label]="'Supprimer le tarif ' + (index + 1)">×</button>
+          </div>
+        }
+      </div>
+
+      <button class="button button-accent submit-button" type="submit"
+        [disabled]="eventSaving() || eventForm.invalid || !!optionsError()">
+        {{ eventSaving() ? 'Publication…' : 'Publier l’événement' }}
+        <span aria-hidden="true">↗</span>
+      </button>
+      <p class="publish-note">L’événement sera publié immédiatement et visible dans le catalogue public.</p>
+    </form>
+  </section>
+
+  <section id="managed-events" class="managed-events-card" aria-labelledby="managed-events-title">
+    <div class="section-heading">
+      <p class="eyebrow">Suivi</p>
+      <h2 id="managed-events-title">Événements gérés</h2>
+    </div>
+    @if (managedEventsSuccess()) {
+      <p class="success-message" role="status">{{ managedEventsSuccess() }}</p>
+    }
+    @if (managedEventsError()) {
+      <p class="error-message" role="alert">{{ managedEventsError() }}</p>
+    }
+    @if (managedEventsLoading()) {
+      <div class="empty-state" role="status">Chargement des événements…</div>
+    } @else if (managedEvents().length === 0) {
+      <div class="empty-state">Aucun événement à gérer.</div>
+    } @else {
+      <div class="managed-event-list">
+        @for (event of managedEvents(); track event.id) {
+          <article class="managed-event">
+            @if (editingEventId() === event.id) {
+              <form class="event-edit-form" [formGroup]="eventEditForm" (ngSubmit)="saveEvent(event)">
+                <h3>Modifier « {{ event.title }} »</h3>
+                <div class="form-grid">
+                  <label class="form-field full-width">
+                    <span>Titre <i>*</i></span>
+                    <input formControlName="title" />
+                  </label>
+                  <label class="form-field full-width">
+                    <span>Résumé <i>*</i></span>
+                    <textarea formControlName="summary" rows="2" maxlength="500"></textarea>
+                  </label>
+                  <label class="form-field full-width">
+                    <span>Description</span>
+                    <textarea formControlName="description" rows="3" maxlength="4000"></textarea>
+                  </label>
+                  <label class="form-field">
+                    <span>Début <i>*</i></span>
+                    <input type="datetime-local" formControlName="startsAt" />
+                  </label>
+                  <label class="form-field">
+                    <span>Fin</span>
+                    <input type="datetime-local" formControlName="endsAt" />
+                  </label>
+                  <label class="form-field full-width">
+                    <span>Organisateur <i>*</i></span>
+                    <input formControlName="organizer" />
+                  </label>
+                </div>
+                <small class="edit-note">Les tarifs et capacités des billets ne sont pas modifiés par cette action.</small>
+                <div class="managed-event-actions">
+                  <button class="button button-accent button-small" type="submit"
+                    [disabled]="eventActionBusyId() === event.id || eventEditForm.invalid">
+                    {{ eventActionBusyId() === event.id ? 'Enregistrement…' : 'Enregistrer' }}
+                  </button>
+                  <button class="cancel-button" type="button" (click)="cancelEventEdit()">Annuler</button>
+                </div>
+              </form>
+            } @else {
+              <div class="managed-event-heading">
+                <div>
+                  <h3>{{ event.title }}</h3>
+                  <span>{{ event.city }} · {{ event.startsAt | date: 'd MMM yyyy · HH:mm' : '' : 'fr' }}</span>
+                </div>
+                <span class="managed-event-status" [class]="'managed-event-status status-' + event.status.toLowerCase()">
+                  {{ eventStatusLabel(event.status) }}
+                </span>
+              </div>
+              <p>{{ event.summary }}</p>
+              <div class="managed-event-actions">
+                @if (event.status === 'PUBLISHED' || event.status === 'DRAFT') {
+                  <button class="button button-outline button-small" type="button" (click)="editEvent(event)">Modifier</button>
+                }
+                @if (event.status === 'PUBLISHED') {
+                  <button class="button button-outline button-small" type="button"
+                    (click)="unpublishManagedEvent(event)" [disabled]="eventActionBusyId() === event.id">
+                    Dépublier
+                  </button>
+                }
+                @if (event.status === 'DRAFT') {
+                  <button class="button button-accent button-small" type="button"
+                    (click)="publishManagedEvent(event)" [disabled]="eventActionBusyId() === event.id">
+                    Publier
+                  </button>
+                }
+                @if (event.status === 'PUBLISHED' || event.status === 'DRAFT' || event.status === 'CANCELLED') {
+                  <button class="cancel-button" type="button" (click)="cancelManagedEvent(event)"
+                    [disabled]="eventActionBusyId() === event.id">
+                    {{ event.status === 'CANCELLED' ? 'Finaliser les annulations' : 'Annuler l’événement' }}
+                  </button>
+                }
+              </div>
+            }
+          </article>
+        }
+      </div>
+    }
+  </section>
+
+  <section id="ticket-validation" class="ticket-validation-card" aria-labelledby="ticket-validation-title">
+    <div class="section-heading">
+      <p class="eyebrow">Contrôle d’accès</p>
+      <h2 id="ticket-validation-title">Vérifier un billet</h2>
+    </div>
+    <p class="scanner-note">Scannez le QR code du billet ou saisissez son code. Un billet valide ne peut être accepté qu’une seule fois.</p>
+    <video #ticketScanner class="ticket-scanner-preview" [hidden]="!ticketScanning()" autoplay muted playsinline></video>
+    <div class="scanner-actions">
+      @if (ticketScanning()) {
+        <button class="button button-outline button-small" type="button" (click)="stopTicketScanner()">Arrêter la caméra</button>
+      } @else {
+        <button class="button button-outline button-small" type="button" (click)="startTicketScanner()">Scanner avec la caméra</button>
+      }
+    </div>
+    @if (ticketScanError()) {
+      <p class="error-message" role="alert">{{ ticketScanError() }}</p>
+    }
+    <form class="ticket-validation-form" (ngSubmit)="validateTicket()">
+      <label class="sr-only" for="ticket-code">Code du billet</label>
+      <input
+        id="ticket-code"
+        name="ticketCode"
+        [ngModel]="ticketCode()"
+        (ngModelChange)="ticketCode.set($event)"
+        placeholder="Ex. TKT-…"
+        autocomplete="off"
+      />
+      <button class="button button-dark" type="submit" [disabled]="ticketValidationBusy()">
+        {{ ticketValidationBusy() ? 'Vérification…' : 'Vérifier le billet' }}
+      </button>
+    </form>
+    @if (ticketValidationError()) {
+      <p class="error-message" role="alert">{{ ticketValidationError() }}</p>
+    }
+    @if (ticketValidation(); as validation) {
+      <p
+        class="ticket-validation-result"
+        [class]="'ticket-validation-result result-' + validation.result.toLowerCase()"
+        role="status"
+      >
+        <strong>{{ ticketValidationLabel(validation.result) }}</strong>
+        <span>{{ validation.message }}</span>
+      </p>
+    }
+  </section>
+
+  <form id="booking-lookup" class="lookup-card" (ngSubmit)="search()">
+    <label for="booking-reference">Référence de réservation</label>
+    <div class="lookup-row">
+      <input
+        id="booking-reference"
+        name="reference"
+        [ngModel]="reference()"
+        (ngModelChange)="reference.set($event)"
+        placeholder="Ex. BK-A1B2C3D4"
+        autocomplete="off"
+      />
+      <button class="button button-dark" type="submit" [disabled]="loading()">
+        {{ loading() ? 'Recherche…' : 'Rechercher' }}
+      </button>
+    </div>
+    <small>La consultation est limitée aux réservations autorisées par votre rôle.</small>
+  </form>
+
+  @if (auth.isAdmin()) {
+    <section id="all-bookings" class="all-bookings" aria-labelledby="all-bookings-title">
+      <div class="section-heading">
+        <p class="eyebrow">Vue globale</p>
+        <h2 id="all-bookings-title">Toutes les réservations</h2>
+      </div>
+      @if (allBookingsError()) {
+        <p class="error-message" role="alert">{{ allBookingsError() }}</p>
+      } @else if (allBookingsLoading()) {
+        <div class="empty-state" role="status">Chargement des réservations…</div>
+      } @else if (allBookings().length === 0) {
+        <div class="empty-state">Aucune réservation pour le moment.</div>
+      } @else {
+        @for (item of allBookings(); track item.id) {
+          <article class="booking-result">
+            <div class="result-heading">
+              <div>
+                <p class="eyebrow">Réservation {{ item.bookingReference }}</p>
+                <h2>{{ item.eventTitle }}</h2>
+              </div>
+              <span class="status-badge" [class]="'status-badge status-' + item.status.toLowerCase()">
+                {{ statusLabel(item.status) }}
+              </span>
+            </div>
+            <div class="result-details">
+              <div><span>Client</span><strong>#{{ item.customerId }}</strong></div>
+              <div><span>Places</span><strong>{{ item.quantity }} · {{ item.tierName || 'Tarif standard' }}</strong></div>
+              <div><span>Montant total</span><strong>{{ item.totalPrice | currency: 'MAD' : 'symbol' : '1.0-0' : 'fr' }}</strong></div>
+              <div><span>Créée le</span><strong>{{ item.createdAt | date: 'd MMM yyyy · HH:mm' : '' : 'fr' }}</strong></div>
+            </div>
+          </article>
+        }
+        <div class="all-bookings-pagination">
+          <span>{{ allBookings().length }} sur {{ allBookingsTotal() }} · page {{ allBookingsTotal() ? allBookingsPage() + 1 : 0 }} / {{ allBookingsPageCount() }}</span>
+          <div>
+            <button class="button button-outline button-small" type="button" (click)="changeAllBookingsPage(-1)"
+              [disabled]="allBookingsLoading() || allBookingsPage() === 0">Précédent</button>
+            <button class="button button-outline button-small" type="button" (click)="changeAllBookingsPage(1)"
+              [disabled]="allBookingsLoading() || (allBookingsPage() + 1) * allBookingsPageSize >= allBookingsTotal()">Suivant</button>
+          </div>
+        </div>
+      }
+    </section>
+  }
+
+  @if (error()) {
+    <p class="error-message" role="alert">{{ error() }}</p>
+  }
+
+  @if (booking(); as result) {
+    <article class="booking-result">
+      <div class="result-heading">
+        <div>
+          <p class="eyebrow">Réservation {{ result.bookingReference }}</p>
+          <h2>{{ result.eventTitle }}</h2>
+        </div>
+        <span class="status-badge" [class]="'status-badge status-' + result.status.toLowerCase()">
+          {{ statusLabel(result.status) }}
+        </span>
+      </div>
+      <div class="result-details">
+        <div><span>Places</span><strong>{{ result.quantity }} · {{ result.tierName || 'Tarif standard' }}</strong></div>
+        <div><span>Montant total</span><strong>{{ result.totalPrice | currency: 'MAD' : 'symbol' : '1.0-0' : 'fr' }}</strong></div>
+        <div><span>Créée le</span><strong>{{ result.createdAt | date: 'd MMM yyyy · HH:mm' : '' : 'fr' }}</strong></div>
+        @if (result.status === 'PENDING_PAYMENT') {
+          <div><span>Expiration</span><strong>{{ result.expiresAt | date: 'd MMM yyyy · HH:mm' : '' : 'fr' }}</strong></div>
+        }
+      </div>
+      @if (auth.isAdmin()) {
+        <div class="booking-ticket">
+          @if (ticketLoading()) {
+            <span role="status">Recherche du billet associé…</span>
+          } @else if (bookingTicket(); as ticket) {
+            <span>Billet associé</span>
+            <strong>{{ ticket.ticketCode }}</strong>
+            <small>{{ ticket.status === 'VALID' ? 'Valide' : ticket.status === 'USED' ? 'Utilisé' : 'Annulé' }}</small>
+          } @else if (ticketError()) {
+            <span>{{ ticketError() }}</span>
+          }
+        </div>
+      }
+      @if (auth.isAdmin() && result.status === 'PENDING_PAYMENT') {
+        <div class="admin-booking-actions">
+          <button class="button button-accent button-small" type="button" (click)="confirm(result)" [disabled]="actionBusy()">
+            {{ actionBusy() ? 'Mise à jour…' : 'Confirmer (admin)' }}
+          </button>
+          <button class="cancel-button" type="button" (click)="cancel(result)" [disabled]="actionBusy()">Annuler</button>
+        </div>
+      }
+    </article>
+  } @else if (searched() && !error()) {
+    <div class="empty-state">Aucun détail de réservation n’a été retourné.</div>
+  }
+</section>

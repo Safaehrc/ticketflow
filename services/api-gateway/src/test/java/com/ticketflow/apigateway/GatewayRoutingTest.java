@@ -90,6 +90,20 @@ class GatewayRoutingTest {
     }
 
     @Test
+    void forwardsAdminConfigRequestsToTheCustomerService() throws Exception {
+        HttpResponse<String> response = get("/api/config/message");
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(lastBackendPath.get()).isEqualTo("/api/config/message");
+    }
+
+    @Test
+    void notificationAndAssistantPathsAreHandledByGatewayServiceRoutes() throws Exception {
+        assertThat(get("/api/notifications/me").statusCode()).isNotEqualTo(404);
+        assertThat(get("/api/v1/assistant/events").statusCode()).isNotEqualTo(404);
+    }
+
+    @Test
     void addsTheGatewayResponseHeader() throws Exception {
         HttpResponse<String> response = get("/api/customers");
 

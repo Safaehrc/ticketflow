@@ -3,6 +3,7 @@ package com.ticketflow.customerservice.controllers;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -91,9 +92,56 @@ class CustomerControllerTest {
     }
 
     @Test
+    void adminCanReadAndUpdateDemoConfigMessage() throws Exception {
+        mockMvc.perform(put("/api/config/message")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"message\":\"Nouveau message\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Nouveau message"));
+
+        mockMvc.perform(get("/api/config/message")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Nouveau message"));
+    }
+
+    @Test
+    void rejectsEmptyDemoConfigMessage() throws Exception {
+        mockMvc.perform(put("/api/config/message")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"message\":\"   \"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void rejectsUnauthenticatedRequests() throws Exception {
         mockMvc.perform(get("/api/customers"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void adminCanSearchCustomersWithPagination() throws Exception {
+        String email = uniqueEmail();
+        mockMvc.perform(post("/api/customers")
+                        .with(jwt().jwt(token -> token.subject(UUID.randomUUID().toString()))
+                                .authorities(new SimpleGrantedAuthority("ROLE_CLIENT")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body(email)))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(get("/api/customers")
+                        .param("q", email)
+                        .param("page", "0")
+                        .param("size", "5")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isArray())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].email").value(email))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(5));
     }
 
     @Test

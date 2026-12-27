@@ -1,10 +1,13 @@
 package com.ticketflow.bookingservice.events;
 
 import com.ticketflow.bookingservice.entities.Booking;
+import com.ticketflow.bookingservice.entities.BookingEventOutbox;
+import com.ticketflow.bookingservice.repos.BookingEventOutboxRepo;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -12,13 +15,16 @@ public class BookingEventPublisher {
 
     private static final Logger log = LoggerFactory.getLogger(BookingEventPublisher.class);
 
-    private final KafkaTemplate<String, Object> kafkaTemplate;
+    private final BookingEventOutboxRepo outbox;
+    private final ObjectMapper objectMapper;
     private final String topic;
 
     public BookingEventPublisher(
-            KafkaTemplate<String, Object> kafkaTemplate,
+            BookingEventOutboxRepo outbox,
+            ObjectMapper objectMapper,
             @Value("${ticketflow.kafka.topics.bookings:ticketflow.bookings}") String topic) {
-        this.kafkaTemplate = kafkaTemplate;
+        this.outbox = outbox;
+        this.objectMapper = objectMapper;
         this.topic = topic;
     }
 
@@ -38,18 +44,24 @@ public class BookingEventPublisher {
         publish("BookingCancelled", booking);
     }
 
+    public void publishRefunded(Booking booking) {
+        publish("BookingRefunded", booking);
+    }
+
     private void publish(String eventType, Booking booking) {
+        DomainEvent<BookingEventPayload> event = DomainEvent.of(
+                eventType,
+                booking.getBookingReference(),
+                BookingEventPayload.from(booking)
+        );
         try {
-            DomainEvent<BookingEventPayload> event = DomainEvent.of(
-                    eventType,
-                    booking.getBookingReference(),
-                    BookingEventPayload.from(booking)
-            );
-            log.info("Publishing {} event for booking reference: {}", eventType, booking.getBookingReference());
-            kafkaTemplate.send(topic, booking.getBookingReference(), event);
-        } catch (Exception ex) {
-            log.error("Failed to publish {} event for booking reference {}: {}",
-                    eventType, booking.getBookingReference(), ex.getMessage());
+            outbox.save(new BookingEventOutbox(
+                    event.eventId(), eventType, booking.getBookingReference(), objectMapper.writeValueAsString(event)));
+            log.info("Queued {} event for booking reference {} on {}",
+                    eventType, booking.getBookingReference(), topic);
+        } catch (JsonProcessingException ex) {
+            throw new IllegalStateException(
+                    "Could not serialize " + eventType + " for booking " + booking.getBookingReference(), ex);
         }
     }
 }

@@ -4,6 +4,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -190,6 +191,101 @@ class BookingControllerTest {
         mockMvc.perform(get("/api/v1/bookings/me")
                         .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CLIENT"))))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void listsAllBookingsForAdminOnly() throws Exception {
+        mockMvc.perform(get("/api/v1/bookings/admin")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
+                .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.content").isArray())
+                        .andExpect(jsonPath("$.page").value(0))
+                        .andExpect(jsonPath("$.size").value(20));
+
+        mockMvc.perform(get("/api/v1/bookings/admin")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ORGANIZER"))))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void organizerCanReadOnlyBookingsForOwnedEvents() throws Exception {
+        when(customerClient.getCurrentCustomer(anyString())).thenReturn(new CustomerResponse(1L));
+        when(eventClient.getById(1L))
+                .thenReturn(new EventResponse(1L, "Soirée Jazz", Instant.now()));
+        when(eventClient.isOwnedByCurrentOrganizer(anyLong(), anyString())).thenReturn(true, false);
+
+        String location = mockMvc.perform(post("/api/v1/bookings")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CLIENT")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body(1, 2)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getHeader("Location");
+
+        mockMvc.perform(get(location)
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ORGANIZER"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.eventTitle").value("Soirée Jazz"));
+
+        mockMvc.perform(get(location)
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ORGANIZER"))))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void organizerCanCancelBookingsOnlyForOwnedEvents() throws Exception {
+        Long eventId = 91L;
+        when(customerClient.getCurrentCustomer(anyString())).thenReturn(new CustomerResponse(1L));
+        when(eventClient.getById(eventId))
+                .thenReturn(new EventResponse(eventId, "Soirée Jazz", Instant.now()));
+        when(eventClient.isOwnedByCurrentOrganizer(eq(eventId), anyString())).thenReturn(true, false);
+
+        mockMvc.perform(post("/api/v1/bookings")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CLIENT")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body(eventId, 2)))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(post("/api/v1/bookings/events/{eventId}/cancel", eventId)
+                        .with(jwt().jwt(token -> token.tokenValue("organizer-access-token"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_ORGANIZER"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").value(1));
+        verify(eventClient).isOwnedByCurrentOrganizer(eq(eventId), org.mockito.ArgumentMatchers.argThat(value -> value.startsWith("Bearer ")));
+
+        mockMvc.perform(post("/api/v1/bookings/events/{eventId}/cancel", eventId)
+                        .with(jwt().jwt(token -> token.tokenValue("organizer-access-token"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_ORGANIZER"))))
+                .andExpect(status().isNotFound());
+
+        verify(eventPublisher).publishCancelled(any(Booking.class));
+    }
+
+    @Test
+    void cancellingEventRefundsConfirmedBookingsAndPublishesRefundEvent() throws Exception {
+        Long eventId = 92L;
+        when(customerClient.getCurrentCustomer(anyString())).thenReturn(new CustomerResponse(1L));
+        when(eventClient.getById(eventId))
+                .thenReturn(new EventResponse(eventId, "Soirée annulée", Instant.now()));
+        when(eventClient.isOwnedByCurrentOrganizer(eq(eventId), anyString())).thenReturn(true);
+
+        String location = mockMvc.perform(post("/api/v1/bookings")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CLIENT")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body(eventId, 2)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getHeader("Location");
+        mockMvc.perform(post(location + "/confirm")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CLIENT"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CONFIRMED"));
+
+        mockMvc.perform(post("/api/v1/bookings/events/{eventId}/cancel", eventId)
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ORGANIZER"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").value(1));
+
+        verify(eventPublisher).publishRefunded(org.mockito.ArgumentMatchers.argThat(
+                booking -> booking.getStatus().name().equals("REFUNDED")));
     }
 
     @Test

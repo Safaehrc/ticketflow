@@ -1,3 +1,10 @@
 package com.ticketflow.bookingservice.entities;
 
-public enum BookingStatus { PENDING_PAYMENT, CONFIRMED, EXPIRED, CANCELLED }
+public enum BookingStatus {
+    PENDING_PAYMENT,
+    CONFIRMED,
+    EXPIRED,
+    CANCELLED,
+    REFUND_PENDING,
+    REFUNDED
+}

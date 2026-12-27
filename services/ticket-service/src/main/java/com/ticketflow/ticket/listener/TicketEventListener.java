@@ -2,15 +2,13 @@ package com.ticketflow.ticket.listener;
 
 import com.ticketflow.ticket.model.Ticket;
 import com.ticketflow.ticket.repository.TicketRepository;
+import com.ticketflow.ticket.service.TicketIssuer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 
-import java.time.Instant;
 import java.util.Map;
-import java.util.UUID;
 
 @Slf4j
 @Component
@@ -18,35 +16,40 @@ import java.util.UUID;
 public class TicketEventListener {
 
     private final TicketRepository ticketRepository;
+    private final TicketIssuer ticketIssuer;
 
-    @KafkaListener(topics = "payment-succeeded-topic", groupId = "ticket-service-group")
-    public void handlePaymentSucceeded(Map<String, Object> eventData) {
-        String bookingReference = (String) eventData.get("bookingReference");
-        log.info("Événement PaymentSucceeded reçu pour la réservation : {}", bookingReference);
-
-        // --- CONTRÔLE D'IDEMPOTENCE (Step 9) ---
-        if (ticketRepository.findByBookingReference(bookingReference).isPresent()) {
-            log.warn("Doublon détecté : Un billet existe déjà pour la réservation {}. L'événement est ignoré.", bookingReference);
+    @KafkaListener(
+            topics = "${ticketflow.kafka.topics.bookings:ticketflow.bookings}",
+            groupId = "ticket-service-booking-events")
+    public void handleBookingEvent(Map<String, Object> event) {
+        Object aggregateId = event.get("aggregateId");
+        if (aggregateId == null) {
+            log.warn("Booking event has no booking reference");
             return;
         }
-
-        Ticket ticket = new Ticket();
-        ticket.setBookingReference(bookingReference);
-        Object customerSubject = eventData.get("customerSubject");
-        ticket.setOwnerSubject(customerSubject == null ? null : customerSubject.toString());
-        ticket.setTicketCode("TKT-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
-        ticket.setStatus("VALID");
-        ticket.setIssuedAt(Instant.now());
-
-        try {
-            ticketRepository.saveAndFlush(ticket);
-        } catch (DataIntegrityViolationException exception) {
-            if (ticketRepository.findByBookingReference(bookingReference).isEmpty()) {
-                throw exception;
+        String bookingReference = aggregateId.toString();
+        if ("BookingCancelled".equals(event.get("eventType"))
+                || "BookingRefunded".equals(event.get("eventType"))) {
+            ticketRepository.cancelAllValidByBookingReference(bookingReference);
+            return;
+        }
+        if ("BookingConfirmed".equals(event.get("eventType"))) {
+            Object payload = event.get("payload");
+            if (!(payload instanceof Map<?, ?> bookingPayload)) {
+                log.warn("BookingConfirmed event for {} has no booking payload", bookingReference);
+                return;
             }
-            log.warn("Doublon détecté pendant l'enregistrement : un billet existe déjà pour la réservation {}. L'événement est ignoré.", bookingReference);
-            return;
+            Object quantity = bookingPayload.get("quantity");
+            if (!(quantity instanceof Number number) || number.intValue() < 1) {
+                log.warn("BookingConfirmed event for {} has no valid ticket quantity", bookingReference);
+                return;
+            }
+            ticketIssuer.issueTickets(
+                    bookingReference,
+                    number.intValue(),
+                    bookingPayload.get("customerSubject") == null
+                            ? null
+                            : bookingPayload.get("customerSubject").toString());
         }
-        log.info("Billet unique émis avec succès pour la réservation {} avec le code {}", bookingReference, ticket.getTicketCode());
     }
 }

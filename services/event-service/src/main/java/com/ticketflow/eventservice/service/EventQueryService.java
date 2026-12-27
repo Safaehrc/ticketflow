@@ -8,6 +8,7 @@ import com.ticketflow.eventservice.repos.EventRepo;
 import com.ticketflow.eventservice.repos.EventSpecs;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -75,6 +76,22 @@ public class EventQueryService {
                         event.getVenue().getAddress(), event.getVenue().getCapacity()),
                 event.getCategory().getName(),
                 tiers);
+    }
+
+    public boolean isOwnedBy(Long id, String ownerSubject) {
+        if (ownerSubject == null || ownerSubject.isBlank()) {
+            return false;
+        }
+        return repo.findById(id)
+                .map(event -> ownerSubject.equals(event.getOwnerSubject()))
+                .orElse(false);
+    }
+
+    public List<ManagedEvent> managedEvents(String ownerSubject, boolean admin) {
+        List<Event> events = admin
+                ? repo.findAllByOrderByStartsAtDesc()
+                : repo.findByOwnerSubjectOrderByStartsAtDesc(ownerSubject);
+        return events.stream().map(ManagedEvent::from).toList();
     }
 
     private EventSummary toSummary(Event e) {

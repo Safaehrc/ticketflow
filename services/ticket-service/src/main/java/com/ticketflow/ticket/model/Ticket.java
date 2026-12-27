@@ -7,7 +7,10 @@ import lombok.NoArgsConstructor;
 import java.time.Instant;
 
 @Entity
-@Table(name = "tickets")
+@Table(name = "tickets", uniqueConstraints = {
+        @UniqueConstraint(name = "uk_tickets_booking_ticket_number",
+                columnNames = {"booking_reference", "ticket_number"})
+})
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
@@ -16,11 +19,16 @@ public class Ticket {
     @GeneratedValue(strategy = GenerationType.UUID)
     private String id;
 
-    @Column(name = "booking_reference", nullable = false, unique = true)
+    @Column(name = "booking_reference", nullable = false)
     private String bookingReference;
     @Column(name = "owner_subject", length = 255)
     private String ownerSubject;
-    private String ticketCode; // Code unique non prédictible requis par le CdC
+    @Column(unique = true, nullable = false)
+    private String ticketCode;
+    @Column(name = "ticket_number", nullable = false)
+    private int ticketNumber;
+    @Column(name = "ticket_count", nullable = false)
+    private int ticketCount;
     private String status;     // VALID, USED, CANCELLED
     private Instant issuedAt;
 }

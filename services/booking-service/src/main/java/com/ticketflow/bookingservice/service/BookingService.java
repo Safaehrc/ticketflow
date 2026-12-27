@@ -4,8 +4,8 @@ import com.ticketflow.bookingservice.clients.CapacityReservationResponse;
 import com.ticketflow.bookingservice.clients.EventClient;
 import com.ticketflow.bookingservice.clients.EventResponse;
 import com.ticketflow.bookingservice.dto.BookingRequest;
+import com.ticketflow.bookingservice.dto.PageResponse;
 import com.ticketflow.bookingservice.entities.Booking;
-import com.ticketflow.bookingservice.entities.BookingStatus;
 import com.ticketflow.bookingservice.events.BookingEventPublisher;
 import com.ticketflow.bookingservice.exceptions.BookingExpiredException;
 import com.ticketflow.bookingservice.exceptions.BookingNotFoundException;
@@ -19,6 +19,9 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import com.ticketflow.bookingservice.entities.BookingStatus;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -43,6 +46,7 @@ public class BookingService {
         this.eventPublisher = eventPublisher;
     }
 
+    @Transactional
     public Booking create(BookingRequest request, Long customerId, String customerSubject) {
         // Idempotence : si une clé est fournie et qu'une réservation existe déjà, on la renvoie
         if (request.idempotencyKey() != null && !request.idempotencyKey().isBlank()) {
@@ -101,12 +105,24 @@ public class BookingService {
         return savedBooking;
     }
 
+    @Transactional
     public Booking getById(Long id, String customerSubject, boolean privileged) {
         Booking booking = findByIdForAccess(id, customerSubject, privileged);
         checkAndHandleExpiration(booking);
         return booking;
     }
 
+    @Transactional
+    public Booking getByIdForOrganizer(Long id, String authorization) {
+        Booking booking = repo.findById(id).orElseThrow(() -> new BookingNotFoundException(id));
+        if (!eventClient.isOwnedByCurrentOrganizer(booking.getEventId(), authorization)) {
+            throw new BookingNotFoundException(id);
+        }
+        checkAndHandleExpiration(booking);
+        return booking;
+    }
+
+    @Transactional
     public Booking getByReference(String reference, String customerSubject, boolean privileged) {
         Booking booking = (privileged
                 ? repo.findByBookingReference(reference)
@@ -116,10 +132,66 @@ public class BookingService {
         return booking;
     }
 
+    @Transactional
+    public Booking getByReferenceForOrganizer(String reference, String authorization) {
+        Booking booking = repo.findByBookingReference(reference)
+                .orElseThrow(() -> new BookingNotFoundException(reference));
+        if (!eventClient.isOwnedByCurrentOrganizer(booking.getEventId(), authorization)) {
+            throw new BookingNotFoundException(reference);
+        }
+        checkAndHandleExpiration(booking);
+        return booking;
+    }
+
+    @Transactional
     public List<Booking> getByCustomerSubject(String customerSubject) {
         List<Booking> bookings = repo.findByCustomerSubject(customerSubject);
         bookings.forEach(this::checkAndHandleExpiration);
         return bookings;
+    }
+
+    @Transactional
+    public List<Booking> getAllBookings() {
+        List<Booking> bookings = repo.findAllByOrderByCreatedAtDesc();
+        bookings.forEach(this::checkAndHandleExpiration);
+        return bookings;
+    }
+
+    @Transactional
+    public PageResponse<Booking> searchAdminBookings(String query, BookingStatus status, int page, int size) {
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.min(Math.max(size, 1), 50);
+        String normalizedQuery = query == null || query.isBlank() ? null : query.trim();
+        Page<Booking> result = repo.searchAdminBookings(
+                normalizedQuery,
+                status,
+                PageRequest.of(safePage, safeSize));
+        result.getContent().forEach(this::checkAndHandleExpiration);
+        return new PageResponse<>(result.getContent(), result.getNumber(), result.getSize(),
+                result.getTotalElements(), result.getTotalPages());
+    }
+
+    @Transactional
+    public int cancelAllForEvent(Long eventId) {
+        int cancelled = 0;
+        for (Booking booking : repo.findAllByEventId(eventId)) {
+            if (booking.getStatus() != BookingStatus.PENDING_PAYMENT
+                    && booking.getStatus() != BookingStatus.CONFIRMED) {
+                continue;
+            }
+            booking.cancel();
+            safeReleaseCapacity(booking);
+            Booking savedBooking = repo.save(booking);
+            if (savedBooking.getStatus() == BookingStatus.REFUND_PENDING) {
+                savedBooking.markRefunded();
+                savedBooking = repo.save(savedBooking);
+                eventPublisher.publishRefunded(savedBooking);
+            } else {
+                eventPublisher.publishCancelled(savedBooking);
+            }
+            cancelled++;
+        }
+        return cancelled;
     }
 
     @Transactional
@@ -143,7 +215,13 @@ public class BookingService {
         booking.cancel();
         safeReleaseCapacity(booking);
         Booking savedBooking = repo.save(booking);
-        eventPublisher.publishCancelled(savedBooking);
+        if (savedBooking.getStatus() == BookingStatus.REFUND_PENDING) {
+            savedBooking.markRefunded();
+            savedBooking = repo.save(savedBooking);
+            eventPublisher.publishRefunded(savedBooking);
+        } else {
+            eventPublisher.publishCancelled(savedBooking);
+        }
         return savedBooking;
     }
 

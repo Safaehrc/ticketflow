@@ -1,0 +1,434 @@
+.tickets-page {
+  margin: 0 auto;
+  max-width: 1080px;
+  min-height: 50vh;
+  padding: 2.8rem 1.5rem 2rem;
+}
+
+.tickets-heading {
+  align-items: flex-end;
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 2rem;
+}
+
+.tickets-heading .eyebrow,
+.section-heading .eyebrow {
+  margin-bottom: 0.45rem;
+}
+
+.tickets-heading h1 {
+  font-size: clamp(2rem, 4vw, 2.8rem);
+  margin-bottom: 0.4rem;
+}
+
+.tickets-heading p:not(.eyebrow) {
+  color: var(--muted);
+  margin-bottom: 0;
+}
+
+.ticket-count {
+  align-items: center;
+  background: #eaf3ec;
+  border: 1px solid #dce9df;
+  border-radius: 0.9rem;
+  color: var(--green);
+  display: flex;
+  gap: 0.65rem;
+  padding: 0.8rem 1rem;
+}
+
+.ticket-count strong {
+  font-family: 'Manrope', sans-serif;
+  font-size: 1.4rem;
+}
+
+.ticket-count span {
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.ticket-section {
+  margin-top: 2rem;
+}
+
+.section-heading {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 0.9rem;
+}
+
+.section-heading h2 {
+  font-size: 1.3rem;
+  margin: 0;
+}
+
+.section-count {
+  align-items: center;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  color: var(--muted);
+  display: inline-flex;
+  font-size: 0.75rem;
+  font-weight: 700;
+  height: 2rem;
+  justify-content: center;
+  width: 2rem;
+}
+
+.ticket-list,
+.history-list {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.ticket-card {
+  align-items: stretch;
+  background: #173f30;
+  border: 1px solid #d7e2dc;
+  border-radius: 1.35rem;
+  box-shadow: 0 18px 42px rgba(23, 33, 29, 0.14);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(17rem, 28%);
+  overflow: hidden;
+  position: relative;
+}
+
+.ticket-details {
+  align-content: center;
+  display: grid;
+  min-width: 0;
+  padding: clamp(1.4rem, 4vw, 2.8rem);
+}
+
+.ticket-topline,
+.history-title {
+  align-items: center;
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+}
+
+.ticket-kind {
+  color: #d7eee1;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
+.ticket-brand {
+  color: white;
+  font-family: 'Manrope', sans-serif;
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: -0.06em;
+  text-decoration: none;
+}
+
+.ticket-brand span {
+  color: #ef7959;
+}
+
+.ticket-status {
+  align-items: center;
+  background: #f0f2f0;
+  border-radius: 2rem;
+  color: #647068;
+  display: inline-flex;
+  flex-shrink: 0;
+  font-size: 0.67rem;
+  font-weight: 800;
+  gap: 0.4rem;
+  padding: 0.38rem 0.65rem;
+}
+
+.ticket-status.valid {
+  background: #d2eee0;
+  color: #194c35;
+}
+
+.ticket-status.valid i {
+  background: currentColor;
+  border-radius: 50%;
+  height: 0.4rem;
+  width: 0.4rem;
+}
+
+.ticket-status.used {
+  background: #edf0f3;
+  color: #5b6570;
+}
+
+.booking-reference {
+  color: #b6d2c2;
+  font-size: 0.73rem;
+  margin: 0.8rem 0 0;
+}
+
+.ticket-event {
+  color: #fff;
+  font-size: clamp(1.8rem, 4vw, 3.25rem);
+  letter-spacing: -0.055em;
+  line-height: 1.06;
+  margin: 1.5rem 0 1.8rem;
+  overflow-wrap: anywhere;
+}
+
+.ticket-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 2rem;
+  padding-bottom: 1.5rem;
+}
+
+.ticket-facts > div {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 5rem;
+}
+
+.ticket-facts span {
+  color: #a7c7b5;
+  font-size: 0.7rem;
+}
+
+.ticket-facts strong {
+  color: #fff;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.ticket-footer {
+  align-items: flex-end;
+  border-top: 1px solid rgba(226, 243, 232, 0.22);
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+  padding-top: 1.2rem;
+}
+
+.ticket-admission {
+  align-items: baseline;
+  display: flex;
+  gap: 0.55rem;
+}
+
+.ticket-admission strong {
+  color: white;
+  font-family: 'Manrope', sans-serif;
+  font-size: 3.3rem;
+  line-height: 0.95;
+}
+
+.ticket-admission span {
+  color: #edf6f0;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.ticket-price {
+  display: grid;
+  justify-items: end;
+}
+
+.ticket-price strong {
+  color: white;
+  font-family: 'Manrope', sans-serif;
+  font-size: clamp(1.4rem, 3vw, 2rem);
+  font-weight: 800;
+}
+
+.ticket-price span {
+  color: #afcbb9;
+  font-size: 0.7rem;
+}
+
+.ticket-stub {
+  align-items: center;
+  background: #fff;
+  border-left: 2px dashed #9ab5a4;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+  padding: 1.4rem;
+  position: relative;
+}
+
+.ticket-stub::before {
+  top: 0;
+}
+
+.ticket-stub::before,
+.ticket-stub::after {
+  background: var(--canvas);
+  border-radius: 50%;
+  content: '';
+  height: 1.25rem;
+  left: 0;
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 1.25rem;
+}
+
+.ticket-stub::after {
+  bottom: -1.25rem;
+  box-shadow: 0 -2rem 0 var(--canvas), 0 -4rem 0 var(--canvas), 0 -6rem 0 var(--canvas),
+    0 -8rem 0 var(--canvas), 0 -10rem 0 var(--canvas), 0 -12rem 0 var(--canvas);
+}
+
+.ticket-stub > strong {
+  color: #1b3228;
+  font-family: 'Manrope', sans-serif;
+  font-size: 1.05rem;
+  margin-bottom: 1rem;
+  text-align: center;
+}
+
+.ticket-stub app-ticket-qr {
+  display: block;
+  flex: 0 0 10rem;
+}
+
+.ticket-code {
+  color: #34493e;
+  font-size: 0.7rem;
+  line-height: 1.45;
+  margin-top: 0.9rem;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.ticket-stub > span {
+  color: #55705d;
+  font-size: 0.62rem;
+}
+
+.history-ticket {
+  align-items: center;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 0.9rem;
+  display: flex;
+  gap: 0.85rem;
+  padding: 0.9rem 1rem;
+}
+
+.history-mark {
+  align-items: center;
+  background: #edf0f3;
+  border-radius: 50%;
+  color: #5b6570;
+  display: inline-flex;
+  flex: 0 0 2.2rem;
+  font-size: 0.9rem;
+  font-weight: 800;
+  height: 2.2rem;
+  justify-content: center;
+}
+
+.used-ticket .history-mark {
+  background: #e4f2e7;
+  color: var(--green);
+}
+
+.history-details {
+  flex: 1;
+  min-width: 0;
+}
+
+.history-title strong {
+  font-family: 'Manrope', sans-serif;
+  font-size: 0.85rem;
+  letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
+}
+
+.history-details > small {
+  color: var(--muted);
+  display: block;
+  font-size: 0.68rem;
+  margin-top: 0.35rem;
+}
+
+.empty-state {
+  padding: 3.5rem 1.5rem;
+}
+
+.empty-icon {
+  align-items: center;
+  background: #eaf3ec;
+  border-radius: 1rem;
+  color: var(--green);
+  display: inline-flex;
+  font-size: 1.7rem;
+  height: 3.5rem;
+  justify-content: center;
+  margin-bottom: 1rem;
+  width: 3.5rem;
+}
+
+.empty-state p {
+  line-height: 1.6;
+  margin: 0 auto;
+  max-width: 34rem;
+}
+
+@media (max-width: 600px) {
+  .tickets-page {
+    padding: 2rem 1rem 1.5rem;
+  }
+
+  .tickets-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .ticket-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ticket-details {
+    padding: 1.25rem;
+  }
+
+  .ticket-stub {
+    border-left: 0;
+    border-top: 2px dashed #9ab5a4;
+    min-height: 13rem;
+    padding: 1rem;
+  }
+
+  .ticket-stub::before {
+    left: 0;
+    top: 0;
+  }
+
+  .ticket-stub::after {
+    bottom: auto;
+    box-shadow: 2rem 0 0 var(--canvas), 4rem 0 0 var(--canvas), 6rem 0 0 var(--canvas),
+      8rem 0 0 var(--canvas), 10rem 0 0 var(--canvas), 12rem 0 0 var(--canvas);
+    left: auto;
+    right: -1.25rem;
+    top: 0;
+    transform: translate(50%, -50%);
+  }
+}
+
+@media (max-width: 380px) {
+  .ticket-details {
+    padding: 1rem;
+  }
+
+  .ticket-facts {
+    gap: 0.8rem 1rem;
+  }
+
+  .ticket-admission strong {
+    font-size: 2.7rem;
+  }
+}

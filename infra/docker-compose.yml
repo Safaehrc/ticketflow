@@ -30,6 +30,51 @@ services:
       timeout: 5s
       retries: 5
 
+  customer-db:
+    image: postgres:17-alpine
+    container_name: customer-db
+    environment:
+      POSTGRES_DB: customerdb
+      POSTGRES_USER: ${CUSTOMER_DB_USER:-ticketflow}
+      POSTGRES_PASSWORD: ${CUSTOMER_DB_PASSWORD:-ticketflow_dev}
+    volumes:
+      - customer-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  ticket-db:
+    image: postgres:17-alpine
+    container_name: ticket-db
+    environment:
+      POSTGRES_DB: ticketdb
+      POSTGRES_USER: ${TICKET_DB_USER:-ticketflow}
+      POSTGRES_PASSWORD: ${TICKET_DB_PASSWORD:-ticketflow_dev}
+    volumes:
+      - ticket-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  notification-db:
+    image: postgres:17-alpine
+    container_name: notification-db
+    environment:
+      POSTGRES_DB: notificationdb
+      POSTGRES_USER: ${NOTIFICATION_DB_USER:-ticketflow}
+      POSTGRES_PASSWORD: ${NOTIFICATION_DB_PASSWORD:-ticketflow_dev}
+    volumes:
+      - notification-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   # --- INFRASTRUCTURE KAFKA ---
   zookeeper:
     image: confluentinc/cp-zookeeper:7.3.0
@@ -37,6 +82,9 @@ services:
     environment:
       ZOOKEEPER_CLIENT_PORT: 2181
       ZOOKEEPER_TICK_TIME: 2000
+    volumes:
+      - zookeeper-data:/var/lib/zookeeper/data
+      - zookeeper-log:/var/lib/zookeeper/log
     ports:
       - "2181:2181"
     healthcheck:
@@ -61,6 +109,8 @@ services:
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+    volumes:
+      - kafka-data:/var/lib/kafka/data
     healthcheck:
       test: [ "CMD", "kafka-topics", "--bootstrap-server", "localhost:9092", "--list" ]
       interval: 10s
@@ -121,8 +171,15 @@ services:
       - CONFIG_SERVER_URL=http://config-server:8888
       - KEYCLOAK_JWK_SET_URI=http://host.docker.internal:8180/realms/ticketflow-realm/protocol/openid-connect/certs
       - EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE=http://discovery-server:8761/eureka/
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://customer-db:5432/customerdb
+      - SPRING_DATASOURCE_USERNAME=${CUSTOMER_DB_USER:-ticketflow}
+      - SPRING_DATASOURCE_PASSWORD=${CUSTOMER_DB_PASSWORD:-ticketflow_dev}
+      - SPRING_JPA_HIBERNATE_DDL_AUTO=update
     depends_on:
-      - discovery-server
+      discovery-server:
+        condition: service_started
+      customer-db:
+        condition: service_healthy
 
   event-service:
     build:
@@ -133,10 +190,13 @@ services:
       - "8082:8082"
     environment:
       - EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE=http://discovery-server:8761/eureka/
+      - EUREKA_INSTANCE_HOSTNAME=event-service
+      - EUREKA_INSTANCE_PREFER_IP_ADDRESS=false
       - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:29092
       - SPRING_DATASOURCE_URL=jdbc:postgresql://event-db:5432/eventdb
       - SPRING_DATASOURCE_USERNAME=${EVENT_DB_USER:-ticketflow}
       - SPRING_DATASOURCE_PASSWORD=${EVENT_DB_PASSWORD:-ticketflow_dev}
+      - SPRING_JPA_HIBERNATE_DDL_AUTO=update
     depends_on:
       discovery-server:
         condition: service_healthy
@@ -163,6 +223,7 @@ services:
       - SPRING_DATASOURCE_URL=jdbc:postgresql://booking-db:5432/bookingdb
       - SPRING_DATASOURCE_USERNAME=${BOOKING_DB_USER:-ticketflow}
       - SPRING_DATASOURCE_PASSWORD=${BOOKING_DB_PASSWORD:-ticketflow_dev}
+      - SPRING_JPA_HIBERNATE_DDL_AUTO=update
       - KEYCLOAK_BOOKING_CLIENT_ID=ticketflow-booking-client
       - KEYCLOAK_BOOKING_CLIENT_SECRET=${KEYCLOAK_BOOKING_CLIENT_SECRET:?Set KEYCLOAK_BOOKING_CLIENT_SECRET in your environment}
       - KEYCLOAK_TOKEN_URI=http://host.docker.internal:8180/realms/ticketflow-realm/protocol/openid-connect/token
@@ -224,7 +285,12 @@ services:
       - OLLAMA_MODEL=llama3.2:latest
       - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN:-}
       - TELEGRAM_WEBHOOK_SECRET=${TELEGRAM_WEBHOOK_SECRET:-}
+      - EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE=http://discovery-server:8761/eureka/
+      - EUREKA_INSTANCE_HOSTNAME=ai-assistant-service
+      - EUREKA_INSTANCE_PREFER_IP_ADDRESS=false
     depends_on:
+      discovery-server:
+        condition: service_healthy
       mcp-tool-server:
         condition: service_healthy
     networks:
@@ -241,10 +307,17 @@ services:
     environment:
       - EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE=http://discovery-server:8761/eureka/
       - KAFKA_BOOTSTRAP_SERVERS=kafka:29092
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://notification-db:5432/notificationdb
+      - SPRING_DATASOURCE_DRIVER_CLASS_NAME=org.postgresql.Driver
+      - SPRING_DATASOURCE_USERNAME=${NOTIFICATION_DB_USER:-ticketflow}
+      - SPRING_DATASOURCE_PASSWORD=${NOTIFICATION_DB_PASSWORD:-ticketflow_dev}
+      - SPRING_JPA_HIBERNATE_DDL_AUTO=update
     depends_on:
       discovery-server:
         condition: service_healthy
       kafka:
+        condition: service_healthy
+      notification-db:
         condition: service_healthy
 
   payment-service:
@@ -258,10 +331,8 @@ services:
       - SPRING_PROFILES_ACTIVE=docker
       - SPRING_CLOUD_DISCOVERY_ENABLED=true
       - EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE=http://discovery-server:8761/eureka/
-      - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:29092
     depends_on:
       - discovery-server
-      - kafka
 
   ticket-service:
     build:
@@ -275,9 +346,19 @@ services:
       - SPRING_CLOUD_DISCOVERY_ENABLED=true
       - EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE=http://discovery-server:8761/eureka/
       - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:29092
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://ticket-db:5432/ticketdb
+      - SPRING_DATASOURCE_DRIVER_CLASS_NAME=org.postgresql.Driver
+      - SPRING_DATASOURCE_USERNAME=${TICKET_DB_USER:-ticketflow}
+      - SPRING_DATASOURCE_PASSWORD=${TICKET_DB_PASSWORD:-ticketflow_dev}
+      - SPRING_JPA_DATABASE_PLATFORM=org.hibernate.dialect.PostgreSQLDialect
+      - SPRING_JPA_HIBERNATE_DDL_AUTO=update
     depends_on:
-      - discovery-server
-      - kafka
+      discovery-server:
+        condition: service_started
+      kafka:
+        condition: service_healthy
+      ticket-db:
+        condition: service_healthy
 
 networks:
   default:
@@ -288,3 +369,9 @@ networks:
 volumes:
   booking-db-data:
   event-db-data:
+  customer-db-data:
+  ticket-db-data:
+  notification-db-data:
+  zookeeper-data:
+  zookeeper-log:
+  kafka-data:

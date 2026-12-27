@@ -1,12 +1,14 @@
 package com.ticketflow.customerservice.service;
 
 import com.ticketflow.customerservice.dto.CustomerRequest;
+import com.ticketflow.customerservice.dto.PageResponse;
 import com.ticketflow.customerservice.entities.Customer;
 import com.ticketflow.customerservice.exceptions.CustomerNotFoundException;
 import com.ticketflow.customerservice.exceptions.DuplicateEmailException;
 import com.ticketflow.customerservice.exceptions.InvalidIdentityException;
 import com.ticketflow.customerservice.repos.CustomerRepo;
 import java.util.List;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -75,6 +77,17 @@ public class CustomerService {
     @Transactional(readOnly = true)
     public List<Customer> list() {
         return repo.findAll();
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<Customer> search(String query, int page, int size) {
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.min(Math.max(size, 1), 50);
+        String normalizedQuery = query == null || query.isBlank() ? null : query.trim();
+        var result = repo.search(normalizedQuery,
+                PageRequest.of(safePage, safeSize));
+        return new PageResponse<>(result.getContent(), result.getNumber(), result.getSize(),
+                result.getTotalElements(), result.getTotalPages());
     }
 
     public Customer update(Long id, CustomerRequest request) {
