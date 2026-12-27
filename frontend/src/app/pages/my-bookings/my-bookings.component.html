@@ -1,0 +1,181 @@
+<section class="bookings-page">
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">Votre espace</p>
+      <h1>Mes réservations</h1>
+      <p>Retrouvez ici vos billets et le suivi de vos sorties.</p>
+    </div>
+    <a class="button button-outline" routerLink="/">Découvrir les événements <span aria-hidden="true">↗</span></a>
+  </div>
+
+  @if (loading()) {
+    <div class="loading-state" role="status">Chargement de vos réservations…</div>
+  } @else if (error()) {
+    <p class="error-message" role="alert">{{ error() }}</p>
+    @if (bookings().length > 0) {
+      <ng-container *ngTemplateOutlet="bookingList"></ng-container>
+    }
+  } @else if (bookings().length === 0) {
+    <div class="empty-state">
+      <span class="empty-icon" aria-hidden="true">✦</span>
+      <h2>Votre agenda est encore libre</h2>
+      <p>Parcourez les événements et réservez vos prochaines places.</p>
+      <a class="button button-accent" routerLink="/">Explorer les événements</a>
+    </div>
+  } @else {
+    @if (success()) {
+      <p class="success-message" role="status">{{ success() }}</p>
+    }
+    <ng-container *ngTemplateOutlet="bookingList"></ng-container>
+  }
+</section>
+
+<ng-template #bookingList>
+    <div class="booking-overview" aria-label="Résumé des réservations">
+      <div class="overview-item">
+        <span class="overview-icon confirmed-icon" aria-hidden="true">✓</span>
+        <span><strong>{{ confirmedCount() }}</strong><small>Confirmée{{ confirmedCount() > 1 ? 's' : '' }}</small></span>
+      </div>
+      <div class="overview-item">
+        <span class="overview-icon pending-icon" aria-hidden="true">◷</span>
+        <span><strong>{{ pendingCount() }}</strong><small>En attente</small></span>
+      </div>
+      <div class="overview-item">
+        <span class="overview-icon history-icon" aria-hidden="true">↺</span>
+        <span><strong>{{ historyCount() }}</strong><small>Dans l’historique</small></span>
+      </div>
+    </div>
+    <div class="booking-list">
+      @for (booking of bookings(); track booking.id) {
+        <article class="booking-item" [class]="'booking-item booking-' + booking.status.toLowerCase()">
+          <div class="booking-date">
+            <span>{{ booking.createdAt | date: 'MMM' : '' : 'fr' }}</span>
+            <strong>{{ booking.createdAt | date: 'dd' : '' : 'fr' }}</strong>
+            <small>Réservé</small>
+          </div>
+          <div class="booking-main">
+            <div class="booking-title-row">
+              <div>
+                <span class="booking-kicker">Votre réservation</span>
+                <h2>{{ booking.eventTitle }}</h2>
+                <span class="booking-reference">Réf. {{ booking.bookingReference }}</span>
+              </div>
+              <span class="status-badge" [class]="'status-badge status-' + booking.status.toLowerCase()">
+                {{ statusLabel(booking.status) }}
+              </span>
+            </div>
+            <div class="booking-details">
+              <span>{{ booking.quantity }} place{{ booking.quantity > 1 ? 's' : '' }} · {{ booking.tierName || 'Tarif standard' }}</span>
+              <strong>{{ booking.totalPrice | currency: 'MAD' : 'symbol' : '1.0-0' : 'fr' }}</strong>
+              @if (booking.status === 'PENDING_PAYMENT') {
+                <span class="expiry">À confirmer avant le {{ booking.expiresAt | date: 'd MMM · HH:mm' : '' : 'fr' }}</span>
+              }
+            </div>
+
+            @if (booking.status === 'CONFIRMED') {
+              @if (ticketsForBooking(booking).length > 0) {
+                <div class="booking-tickets">
+                  <details class="booking-tickets-disclosure" [open]="booking.quantity === 1">
+                    <summary class="booking-tickets-heading">
+                      <span>
+                        <strong>Billets individuels</strong>
+                        <small>{{ ticketsForBooking(booking).length }} / {{ booking.quantity }} émis · {{ validTicketCount(booking) }} valide{{ validTicketCount(booking) > 1 ? 's' : '' }}</small>
+                      </span>
+                      <span class="disclosure-action">{{ booking.quantity > 1 ? 'Afficher les billets' : 'Détails du billet' }} <i aria-hidden="true">⌄</i></span>
+                    </summary>
+                    <div class="booking-ticket-list">
+                      @for (ticket of ticketsForBooking(booking); track ticket.id) {
+                        <article class="booking-ticket" [class.ticket-not-valid]="ticket.status !== 'VALID'">
+                      <div class="booking-ticket-details">
+                        <div class="booking-ticket-topline">
+                          <span class="booking-ticket-brand">ticketflow<span>.</span></span>
+                          <span class="booking-status-indicator">{{ ticketStatusLabel(ticket.status) }}</span>
+                        </div>
+                        <strong class="booking-ticket-event">{{ eventForBooking(booking)?.title || booking.eventTitle }}</strong>
+                        <div class="booking-ticket-facts">
+                          <span>
+                            <small>Date du spectacle</small>
+                            <strong>{{ eventForBooking(booking)?.startsAt ? (eventForBooking(booking)?.startsAt | date: 'd MMM yyyy · HH:mm' : '' : 'fr') : 'À confirmer' }}</strong>
+                          </span>
+                          <span>
+                            <small>Lieu</small>
+                            <strong>
+                              @if (eventForBooking(booking); as event) {
+                                {{ event.venue.name }}, {{ event.venue.city }}
+                              } @else {
+                                À confirmer
+                              }
+                            </strong>
+                          </span>
+                        </div>
+                        <div class="booking-ticket-footer">
+                          <span><b>{{ ticket.ticketNumber }}</b> entrée {{ booking.tierName || 'Standard' }}</span>
+                          <span>{{ booking.unitPrice | currency: 'MAD' : 'symbol' : '1.0-0' : 'fr' }}</span>
+                        </div>
+                      </div>
+                      @if (ticket.status === 'VALID') {
+                        <div class="booking-ticket-qr">
+                          <strong>Présentez à l’entrée</strong>
+                          <app-ticket-qr [code]="ticket.ticketCode" />
+                          <small>{{ ticket.ticketCode }}</small>
+                        </div>
+                      }
+                        </article>
+                      }
+                    </div>
+                  </details>
+                  <div class="booking-ticket-actions">
+                    <button
+                      class="button button-outline button-small pdf-button"
+                      type="button"
+                      (click)="exportBookingTickets(booking)"
+                      [disabled]="validTicketCount(booking) === 0 || exportingReference() !== null"
+                    >
+                      {{ exportingReference() === booking.bookingReference ? 'Création du PDF…' : 'Télécharger les billets PDF' }}
+                    </button>
+                    @if (validTicketCount(booking) > 1) {
+                      <small>Un billet par page, chacun avec son QR code individuel.</small>
+                    }
+                    @if (exportError()) {
+                      <p class="ticket-error" role="alert">{{ exportError() }}</p>
+                    }
+                  </div>
+                </div>
+              } @else if (ticketsLoading()) {
+                <div class="booking-ticket loading-ticket" role="status">Préparation de vos billets individuels…</div>
+              } @else if (ticketsError()) {
+                <div class="booking-ticket ticket-error">{{ ticketsError() }}</div>
+              } @else {
+                <div class="booking-ticket loading-ticket">Aucun billet émis pour cette réservation pour le moment.</div>
+              }
+            }
+
+            @if (booking.status === 'REFUND_PENDING' || booking.status === 'REFUNDED') {
+              <p class="payment-note refund-note">
+                {{ booking.status === 'REFUNDED'
+                  ? 'Remboursement simulé confirmé : ' + (booking.totalPrice | currency: 'MAD':'symbol':'1.0-0':'fr') + '. Aucun versement bancaire réel n’a été effectué.'
+                  : 'Remboursement en cours de traitement.' }}
+              </p>
+              @if (booking.status === 'REFUNDED') {
+                <p class="payment-note">
+                  {{ allTicketsCancelled(booking)
+                    ? 'Les billets associés sont annulés.'
+                    : 'L’invalidation du billet est en cours de propagation.' }}
+                </p>
+              }
+            }
+
+            @if (booking.status === 'PENDING_PAYMENT') {
+              <p class="payment-note">Mode pédagogique : aucun paiement réel ni débit bancaire ne sera effectué.</p>
+              <div class="booking-actions">
+                <button class="button button-accent button-small" type="button" (click)="confirm(booking)" [disabled]="busyId() === booking.id">
+                  {{ busyId() === booking.id ? 'Simulation en cours…' : 'Simuler le paiement et confirmer' }}
+                </button>
+                <button class="cancel-button" type="button" (click)="cancel(booking)" [disabled]="busyId() === booking.id">Annuler</button>
+              </div>
+            }
+          </div>
+        </article>
+      }
+    </div>
+</ng-template>

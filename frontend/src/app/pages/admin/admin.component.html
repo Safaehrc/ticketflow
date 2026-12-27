@@ -1,0 +1,387 @@
+<section class="admin-page">
+  <div class="admin-heading">
+    <div>
+      <p class="eyebrow">Espace sécurisé</p>
+      <h1>Administration</h1>
+      <p>Consultez les événements et gérez les clients, les réservations, les billets et les notifications.</p>
+    </div>
+    <a class="button button-outline" routerLink="/">← Retour au site</a>
+  </div>
+
+  <nav class="admin-tabs" aria-label="Sections d’administration">
+    <button type="button" [class.active]="section() === 'events'" (click)="selectSection('events')">Événements</button>
+    <button type="button" [class.active]="section() === 'customers'" (click)="selectSection('customers')">Clients <span>{{ customerTotal() }}</span></button>
+    <button type="button" [class.active]="section() === 'bookings'" (click)="selectSection('bookings')">Réservations <span>{{ bookingTotal() }}</span></button>
+    <button type="button" [class.active]="section() === 'tickets'" (click)="selectSection('tickets')">Billets <span>{{ ticketTotal() }}</span></button>
+    <button type="button" [class.active]="section() === 'notifications'" (click)="selectSection('notifications')">Notifications <span>{{ notificationTotal() }}</span></button>
+    <button type="button" [class.active]="section() === 'config'" (click)="selectSection('config')">Configuration</button>
+  </nav>
+
+  @if (section() !== 'events' && success()) {
+    <p class="success-message" role="status">{{ success() }}</p>
+  }
+  @if (section() !== 'events' && error()) {
+    <p class="error-message" role="alert">{{ error() }}</p>
+  }
+
+  @if (section() === 'events') {
+    <section class="panel data-panel" aria-labelledby="catalog-title">
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">Catalogue public</p>
+          <h2 id="catalog-title">Événements</h2>
+        </div>
+        <a class="text-button" routerLink="/">Voir le site ↗</a>
+      </div>
+
+      @if (loading()) {
+        <div class="loading-state" role="status">Chargement du catalogue…</div>
+      } @else if (events().length === 0) {
+        <div class="empty-state">
+          <h3>Aucun événement publié</h3>
+          <p>Les événements publiés apparaîtront ici.</p>
+        </div>
+      } @else {
+        <div class="event-table">
+          @for (event of events(); track event.id) {
+            <article class="event-row">
+              <span class="event-indicator"></span>
+              <div class="event-row-content">
+                <a [routerLink]="['/evenements', event.id]">{{ event.title }}</a>
+                <span>{{ event.category }} · {{ event.city }}</span>
+              </div>
+              <div class="event-row-end">
+                <span class="event-date">{{ event.startsAt | date: 'd MMM yyyy' : '' : 'fr' }}</span>
+                @if (event.startingPrice !== null) {
+                  <strong>{{ event.startingPrice | currency: 'MAD' : 'symbol' : '1.0-0' : 'fr' }}</strong>
+                }
+              </div>
+            </article>
+          }
+        </div>
+        @if (events().length >= 50) {
+          <p class="catalog-note">Affichage limité aux 50 événements les plus récents.</p>
+        }
+      }
+    </section>
+  }
+
+  @if (section() === 'customers') {
+    <section class="panel data-panel" aria-labelledby="customers-title">
+      <div class="panel-heading">
+        <div><p class="eyebrow">Comptes</p><h2 id="customers-title">Profils clients</h2></div>
+        <div class="panel-actions">
+          <span class="data-count">{{ customers().length }} profil{{ customers().length > 1 ? 's' : '' }}</span>
+          <button class="button button-dark button-small" type="button" (click)="startCreateCustomer()">+ Ajouter</button>
+        </div>
+      </div>
+      @if (creatingCustomer()) {
+        <form class="customer-create-form" [formGroup]="customerForm" (ngSubmit)="createCustomer()">
+          <h3>Créer un profil</h3>
+          <p>Ce profil n’est pas automatiquement associé à un compte Keycloak existant.</p>
+          <div class="customer-edit-form">
+            <label><span>Prénom</span><input formControlName="firstName" /></label>
+            <label><span>Nom</span><input formControlName="lastName" /></label>
+            <label><span>E-mail</span><input type="email" formControlName="email" /></label>
+            <label><span>Téléphone</span><input type="tel" formControlName="phone" /></label>
+          </div>
+          <div class="customer-actions">
+            <button class="button button-accent button-small" type="submit" [disabled]="saving() || customerForm.invalid">{{ saving() ? 'Création…' : 'Créer le profil' }}</button>
+            <button class="cancel-button" type="button" (click)="cancelEdit()">Annuler</button>
+          </div>
+        </form>
+      }
+      <form class="admin-list-filters" (ngSubmit)="searchList('customers')">
+        <label class="booking-search">
+          <span>Rechercher un client</span>
+          <input type="search" [value]="customerSearch()" (input)="updateSearch($event, 'customers')"
+            placeholder="Nom, e-mail ou téléphone" />
+        </label>
+        <button class="button button-dark button-small" type="submit">Rechercher</button>
+      </form>
+      @if (dataLoading()) {
+        <div class="loading-state" role="status">Chargement des clients…</div>
+      } @else if (customers().length === 0) {
+        <div class="empty-state"><h3>Aucun profil client</h3></div>
+      } @else {
+        <div class="customer-list">
+          @for (customer of customers(); track customer.id) {
+            <article class="customer-row">
+              @if (editingCustomerId() === customer.id) {
+                <form class="customer-edit-form" [formGroup]="customerForm" (ngSubmit)="saveCustomer()">
+                  <label><span>Prénom</span><input formControlName="firstName" /></label>
+                  <label><span>Nom</span><input formControlName="lastName" /></label>
+                  <label><span>E-mail</span><input type="email" formControlName="email" /></label>
+                  <label><span>Téléphone</span><input type="tel" formControlName="phone" /></label>
+                  <div class="customer-actions">
+                    <button class="button button-accent button-small" type="submit" [disabled]="saving() || customerForm.invalid">{{ saving() ? 'Enregistrement…' : 'Enregistrer' }}</button>
+                    <button class="cancel-button" type="button" (click)="cancelEdit()">Annuler</button>
+                  </div>
+                </form>
+              } @else {
+                <div class="customer-avatar">{{ customer.firstName.charAt(0) }}{{ customer.lastName.charAt(0) }}</div>
+                <div class="customer-info">
+                  <strong>{{ customer.firstName }} {{ customer.lastName }}</strong>
+                  <span>{{ customer.email }}{{ customer.phone ? ' · ' + customer.phone : '' }}</span>
+                  <small>Créé le {{ customer.createdAt | date: 'd MMM yyyy' : '' : 'fr' }}</small>
+                </div>
+                <div class="customer-actions">
+                  <button class="button button-outline button-small" type="button" (click)="toggleCustomerDetails(customer)">
+                    {{ customerDetailsId() === customer.id ? 'Masquer' : 'Détails' }}
+                  </button>
+                  <button class="button button-outline button-small" type="button" (click)="editCustomer(customer)">Modifier</button>
+                  <button class="delete-button" type="button" (click)="deleteCustomer(customer)" [attr.aria-label]="'Supprimer ' + customer.firstName + ' ' + customer.lastName">Supprimer</button>
+                </div>
+              }
+              @if (customerDetailsId() === customer.id) {
+                <div class="customer-detail-panel">
+                  @if (customerDetailsLoading()) {
+                    <span role="status">Chargement de la fiche client…</span>
+                  } @else if (customerDetailsError()) {
+                    <p class="error-message" role="alert">{{ customerDetailsError() }}</p>
+                  } @else if (customerDetails(); as details) {
+                    <strong>Fiche client #{{ details.id }}</strong>
+                    <span>{{ details.firstName }} {{ details.lastName }}</span>
+                    <span>{{ details.email }}</span>
+                    <span>{{ details.phone || 'Aucun téléphone renseigné' }}</span>
+                    <small>Profil créé le {{ details.createdAt | date: 'd MMM yyyy · HH:mm' : '' : 'fr' }}</small>
+                  }
+                </div>
+              }
+            </article>
+          }
+        </div>
+      }
+      <div class="list-pagination">
+        <span>{{ customers().length }} sur {{ customerTotal() }} · page {{ pageLabel(customerPage(), customerTotal()) }}</span>
+        <div>
+          <button class="button button-outline button-small" type="button" (click)="changePage('customers', -1)"
+            [disabled]="dataLoading() || customerPage() === 0">Précédent</button>
+          <button class="button button-outline button-small" type="button" (click)="changePage('customers', 1)"
+            [disabled]="dataLoading() || (customerPage() + 1) * listPageSize >= customerTotal()">Suivant</button>
+        </div>
+      </div>
+    </section>
+  }
+
+  @if (section() === 'bookings') {
+    <section class="panel data-panel" aria-labelledby="bookings-title">
+      <div class="panel-heading">
+        <div><p class="eyebrow">Vue globale</p><h2 id="bookings-title">Toutes les réservations</h2></div>
+        <span class="data-count">{{ bookings().length }} sur {{ bookingTotal() }}</span>
+      </div>
+      <form class="admin-list-filters" (ngSubmit)="searchList('bookings')">
+        <label class="booking-search">
+          <span>Rechercher une réservation</span>
+          <input type="search" [value]="bookingSearch()" (input)="updateBookingSearch($event)"
+            placeholder="Référence, événement ou tarif" />
+        </label>
+        <label class="booking-status-filter">
+          <span>Statut</span>
+          <select [value]="bookingStatus()" (change)="updateStatus($event, 'bookings')">
+            <option value="">Tous</option>
+            <option value="PENDING_PAYMENT">En attente</option>
+            <option value="CONFIRMED">Confirmée</option>
+            <option value="EXPIRED">Expirée</option>
+            <option value="CANCELLED">Annulée</option>
+            <option value="REFUND_PENDING">Remboursement en cours</option>
+            <option value="REFUNDED">Remboursée</option>
+          </select>
+        </label>
+        <button class="button button-dark button-small" type="submit">Rechercher</button>
+      </form>
+      @if (dataLoading()) {
+        <div class="loading-state" role="status">Chargement des réservations…</div>
+      } @else if (bookings().length === 0) {
+        <div class="empty-state"><h3>Aucune réservation</h3></div>
+      } @else if (filteredBookings().length === 0) {
+        <div class="empty-state"><h3>Aucun résultat</h3><p>Modifiez votre recherche pour afficher des réservations.</p></div>
+      } @else {
+        <div class="admin-record-list">
+          @for (booking of filteredBookings(); track booking.id) {
+            <article class="admin-record booking-admin-record">
+              <span class="record-icon record-icon-orange">⌖</span>
+              <div class="admin-record-main">
+                <strong>{{ booking.bookingReference }} · {{ booking.eventTitle }}</strong>
+                <span>Client #{{ booking.customerId }} · {{ booking.tierName || 'Tarif standard' }} · {{ booking.quantity }} place{{ booking.quantity > 1 ? 's' : '' }}</span>
+                <small>Créée le {{ booking.createdAt | date: 'd MMM yyyy · HH:mm' : '' : 'fr' }}</small>
+                @if (booking.status === 'PENDING_PAYMENT') {
+                  <small>Expire le {{ booking.expiresAt | date: 'd MMM yyyy · HH:mm' : '' : 'fr' }}</small>
+                }
+                <strong class="booking-total">{{ booking.totalPrice | currency: 'MAD' : 'symbol' : '1.0-2' : 'fr' }}</strong>
+              </div>
+              <span class="booking-status" [class]="'booking-status booking-status-' + booking.status.toLowerCase()">{{ bookingStatusLabel(booking.status) }}</span>
+            </article>
+          }
+        </div>
+      }
+      <div class="list-pagination">
+        <span>{{ bookings().length }} sur {{ bookingTotal() }} · page {{ pageLabel(bookingPage(), bookingTotal()) }}</span>
+        <div>
+          <button class="button button-outline button-small" type="button" (click)="changePage('bookings', -1)"
+            [disabled]="dataLoading() || bookingPage() === 0">Précédent</button>
+          <button class="button button-outline button-small" type="button" (click)="changePage('bookings', 1)"
+            [disabled]="dataLoading() || (bookingPage() + 1) * listPageSize >= bookingTotal()">Suivant</button>
+        </div>
+      </div>
+    </section>
+  }
+
+  @if (section() === 'tickets') {
+    <section class="panel data-panel" aria-labelledby="tickets-title">
+      <div class="panel-heading">
+        <div><p class="eyebrow">Émis après paiement</p><h2 id="tickets-title">Billets</h2></div>
+        <span class="data-count">{{ tickets().length }} sur {{ ticketTotal() }} billets</span>
+      </div>
+      <form class="admin-list-filters" (ngSubmit)="searchList('tickets')">
+        <label class="booking-search">
+          <span>Rechercher un billet</span>
+          <input type="search" [value]="ticketSearch()" (input)="updateSearch($event, 'tickets')"
+            placeholder="Code billet ou référence de réservation" />
+        </label>
+        <label class="booking-status-filter">
+          <span>Statut</span>
+          <select [value]="ticketStatus()" (change)="updateStatus($event, 'tickets')">
+            <option value="">Tous</option>
+            <option value="VALID">Valide</option>
+            <option value="USED">Utilisé</option>
+            <option value="CANCELLED">Annulé</option>
+          </select>
+        </label>
+        <button class="button button-dark button-small" type="submit">Rechercher</button>
+      </form>
+      @if (dataLoading()) {
+        <div class="loading-state" role="status">Chargement des billets…</div>
+      } @else if (tickets().length === 0) {
+        <div class="empty-state"><h3>Aucun billet émis</h3></div>
+      } @else {
+        <div class="admin-record-list">
+          @for (ticket of tickets(); track ticket.id) {
+            <article class="admin-record">
+              <span class="record-icon record-icon-green">▤</span>
+              <div class="admin-record-main">
+                <strong>{{ ticket.ticketCode }}</strong>
+                <span>Réservation {{ ticket.bookingReference }}</span>
+                <small>Émis le {{ ticket.issuedAt | date: 'd MMM yyyy · HH:mm' : '' : 'fr' }}</small>
+              </div>
+              <span class="ticket-status" [class]="ticket.status === 'VALID' ? 'ticket-status valid' : 'ticket-status'">{{ ticket.status === 'VALID' ? 'Valide' : ticket.status === 'USED' ? 'Utilisé' : 'Annulé' }}</span>
+            </article>
+          }
+        </div>
+      }
+      <div class="list-pagination">
+        <span>{{ tickets().length }} sur {{ ticketTotal() }} · page {{ pageLabel(ticketPage(), ticketTotal()) }}</span>
+        <div>
+          <button class="button button-outline button-small" type="button" (click)="changePage('tickets', -1)"
+            [disabled]="dataLoading() || ticketPage() === 0">Précédent</button>
+          <button class="button button-outline button-small" type="button" (click)="changePage('tickets', 1)"
+            [disabled]="dataLoading() || (ticketPage() + 1) * listPageSize >= ticketTotal()">Suivant</button>
+        </div>
+      </div>
+    </section>
+  }
+
+  @if (section() === 'notifications') {
+    <section class="panel data-panel" aria-labelledby="notifications-title">
+      <div class="panel-heading">
+        <div><p class="eyebrow">Journal de livraison</p><h2 id="notifications-title">Notifications</h2></div>
+        <span class="data-count">{{ notifications().length }} sur {{ notificationTotal() }} notifications</span>
+      </div>
+      <form class="admin-list-filters" (ngSubmit)="searchList('notifications')">
+        <label class="booking-search">
+          <span>Rechercher une notification</span>
+          <input type="search" [value]="notificationSearch()" (input)="updateSearch($event, 'notifications')"
+            placeholder="Objet, réservation, destinataire ou contenu" />
+        </label>
+        <label class="booking-status-filter">
+          <span>Statut</span>
+          <select [value]="notificationStatus()" (change)="updateStatus($event, 'notifications')">
+            <option value="">Tous</option>
+            <option value="SENT">Envoyée</option>
+            <option value="FAILED">Échec</option>
+          </select>
+        </label>
+        <label class="booking-status-filter">
+          <span>Canal</span>
+          <select [value]="notificationChannel()" (change)="updateNotificationChannel($event)">
+            <option value="">Tous</option>
+            <option value="EMAIL">E-mail</option>
+            <option value="TELEGRAM">Telegram</option>
+            <option value="SMS">SMS</option>
+          </select>
+        </label>
+        <button class="button button-dark button-small" type="submit">Rechercher</button>
+      </form>
+      @if (dataLoading()) {
+        <div class="loading-state" role="status">Chargement des notifications…</div>
+      } @else if (notifications().length === 0) {
+        <div class="empty-state"><h3>Aucune notification enregistrée</h3></div>
+      } @else {
+        <div class="admin-record-list">
+          @for (notification of notifications(); track notification.id) {
+            <article class="admin-record notification-admin-record">
+              <span class="record-icon record-icon-purple">♧</span>
+              <div class="admin-record-main">
+                <strong>{{ notification.subject }}</strong>
+                <span>{{ notification.aggregateId }} · {{ notification.recipient }} · {{ notification.channel }}</span>
+                <small>{{ notification.createdAt | date: 'd MMM yyyy · HH:mm' : '' : 'fr' }}</small>
+                <button class="button button-outline button-small notification-detail-button" type="button"
+                  (click)="toggleNotificationDetails(notification)">
+                  {{ notificationDetailsId() === notification.id ? 'Masquer les détails' : 'Détails' }}
+                </button>
+                @if (notificationDetailsId() === notification.id) {
+                  <div class="notification-detail-panel">
+                    @if (notificationDetailsLoading()) {
+                      <span role="status">Chargement du détail…</span>
+                    } @else if (notificationDetailsError()) {
+                      <p class="error-message" role="alert">{{ notificationDetailsError() }}</p>
+                    } @else if (notificationDetails(); as details) {
+                      <strong>{{ details.subject }}</strong>
+                      <span>Notification #{{ details.id }} · Événement {{ details.eventId }}</span>
+                      <span>Destinataire : {{ details.recipient }} · Canal : {{ details.channel }}</span>
+                      <p>{{ details.content }}</p>
+                      <small>{{ details.createdAt | date: 'd MMM yyyy · HH:mm' : '' : 'fr' }}</small>
+                    }
+                  </div>
+                }
+              </div>
+              <span class="notification-status" [class]="notification.status === 'SENT' ? 'notification-status sent' : 'notification-status failed'">{{ notification.status === 'SENT' ? 'Envoyée' : 'Échec' }}</span>
+            </article>
+          }
+        </div>
+      }
+      <div class="list-pagination">
+        <span>{{ notifications().length }} sur {{ notificationTotal() }} · page {{ pageLabel(notificationPage(), notificationTotal()) }}</span>
+        <div>
+          <button class="button button-outline button-small" type="button" (click)="changePage('notifications', -1)"
+            [disabled]="dataLoading() || notificationPage() === 0">Précédent</button>
+          <button class="button button-outline button-small" type="button" (click)="changePage('notifications', 1)"
+            [disabled]="dataLoading() || (notificationPage() + 1) * listPageSize >= notificationTotal()">Suivant</button>
+        </div>
+      </div>
+    </section>
+  }
+
+  @if (section() === 'config') {
+    <section class="panel data-panel" aria-labelledby="config-title">
+      <div class="panel-heading">
+        <div><p class="eyebrow">Service de configuration</p><h2 id="config-title">Message actif</h2></div>
+      </div>
+      @if (dataLoading()) {
+        <div class="loading-state" role="status">Chargement de la configuration…</div>
+      } @else if (configMessage(); as message) {
+        <form class="config-form" [formGroup]="configForm" (ngSubmit)="saveConfigMessage()">
+          <label class="form-field">
+            <span>Message actif</span>
+            <input type="text" formControlName="message" maxlength="120" />
+          </label>
+          <button class="button button-primary button-small" type="submit"
+            [disabled]="saving() || configForm.invalid || dataLoading()">
+            {{ saving() ? 'Enregistrement…' : 'Enregistrer' }}
+          </button>
+        </form>
+        <p class="config-note">Modification temporaire en mémoire, utile pour la démonstration.</p>
+      }
+    </section>
+  }
+</section>

@@ -1,0 +1,50 @@
+<section class="assistant-page">
+  <div class="assistant-heading">
+    <p class="eyebrow">Votre concierge TicketFlow</p>
+    <h1>Un coup de main<br /><span>pour votre prochaine sortie ?</span></h1>
+    <p>Parlez-nous de vos envies. L’assistant peut rechercher des événements et vous aider à suivre vos réservations.</p>
+  </div>
+
+  <section class="chat-card" aria-label="Conversation avec l'assistant TicketFlow">
+    <div class="chat-header">
+      <span class="assistant-avatar">✦</span>
+      <div><strong>Assistant TicketFlow</strong><span><i></i> En ligne</span></div>
+    </div>
+    <div class="chat-messages" aria-live="polite">
+      @for (item of messages(); track $index) {
+        <article class="chat-message" [class]="item.role === 'user' ? 'chat-message from-user' : 'chat-message from-assistant'">
+          @if (item.role === 'assistant') {
+            <span class="message-avatar">T</span>
+          }
+          <div class="message-body">
+            <p>{{ item.content }}</p>
+            <time>{{ item.timestamp | date: 'HH:mm' }}</time>
+          </div>
+        </article>
+      }
+      @if (sending()) {
+        <div class="typing-indicator" role="status">TicketFlow prépare une réponse…</div>
+      }
+    </div>
+
+    @if (error()) {
+      <p class="error-message chat-error" role="alert">{{ error() }}</p>
+    }
+
+    <form class="chat-input" (ngSubmit)="send()">
+      <textarea
+        #messageInput
+        name="message"
+        [ngModel]="message()"
+        (ngModelChange)="message.set($event)"
+        (keydown.enter)="onKeydown($event)"
+        placeholder="Ex. Quels concerts sont prévus à Rabat ?"
+        rows="2"
+        maxlength="2000"
+        aria-label="Votre message"
+      ></textarea>
+      <button class="button button-accent" type="submit" [disabled]="sending() || !message().trim()">Envoyer <span aria-hidden="true">↗</span></button>
+    </form>
+    <p class="chat-disclaimer">L’assistant utilise vos données de réservation uniquement pour répondre à votre demande.</p>
+  </section>
+</section>

@@ -1,0 +1,11 @@
+$kind: collection
+variables:
+  token: ""
+  customerId: ""
+  eventId: ""
+auth:
+  - id: 341a07b3-eadc-4299-b129-07cb60ff0005
+    type: bearer
+    name: Bearer Token
+    credentials:
+      token: "{{token}}"
